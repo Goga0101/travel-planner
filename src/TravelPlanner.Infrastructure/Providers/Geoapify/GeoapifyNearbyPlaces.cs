@@ -152,7 +152,8 @@ public sealed class NearbyPlacesService(
         var snapshot = file.Find(query.DestinationCode);
         if (geoapify is null || !options.Value.IsConfigured) return snapshot;
 
-        var key = $"nearby|{query.DestinationCode}";
+        // Per airport set: a plan landing at an airport the destination does not list (SAW for Istanbul) gets its own entry.
+        var key = $"nearby|{query.DestinationCode}|{string.Join(",", query.Airports.Select(a => a.Iata.ToUpperInvariant()).Order())}";
         if (!cache.TryGetValue(key, out NearbySnapshot? live) || live is null)
         {
             try

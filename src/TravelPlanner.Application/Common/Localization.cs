@@ -156,6 +156,9 @@ public static class T
         ["estimate.dailyBasis"] = "Operator-configured daily allowance",
         ["estimate.contingencyTitle"] = "Contingency reserve ({0:0.##}%)",
         ["estimate.contingencyBasis"] = "{0:0.##}% of known costs",
+        ["baggage.title"] = "Checked baggage (estimate)",
+        ["baggage.summary"] = "About {0:0.##} {1} per person for one checked bag (out and back) × {2} traveller(s){3}; the fare does not include it.",
+        ["baggage.basis"] = "Typical online price of one checked bag on these airlines; the price when you book can differ.",
 
         // Provider notes
         ["note.amadeus"] = "Live fare from Amadeus Flight Offers Search (total for all passengers, including taxes). Amadeus does not provide a consumer booking link: book with the operating airline or a travel agency.",
@@ -229,6 +232,8 @@ public static class T
         ["api.alreadyFinished"] = "The search has already finished with status '{0}'.",
         ["resource.tripSearch"] = "Trip search",
         ["resource.tripPlan"] = "Trip plan",
+        ["resource.flightOption"] = "Flight option",
+        ["api.switchFlightBusy"] = "This flight is being saved by another request; try again in a moment.",
         ["resource.journey"] = "Booked trip",
         ["journey.dayOutsideTrip"] = "This day is not part of the trip.",
         ["journey.dayInFuture"] = "This day has not begun yet. Tick it once you are there.",
@@ -242,6 +247,8 @@ public static class T
 
         // Validation
         ["val.originRequired"] = "Departure airport is required.",
+        ["val.hopPoint"] = "Give the start and end point with a valid latitude and longitude.",
+        ["val.hopWhen"] = "Give the date and time of the trip.",
         ["val.originFormat"] = "Departure airport must be a 3-letter IATA code.",
         ["val.originUnsupported"] = "Departure airport is not supported.",
         ["val.duration"] = "Trip duration must be between {0} and {1} days.",
@@ -371,6 +378,9 @@ public static class T
         ["estimate.dailyBasis"] = "ოპერატორის მიერ განსაზღვრული დღიური თანხა",
         ["estimate.contingencyTitle"] = "სარეზერვო თანხა ({0:0.##}%)",
         ["estimate.contingencyBasis"] = "ცნობილი ხარჯების {0:0.##}%",
+        ["baggage.title"] = "ჩაბარებული ბარგი (სავარაუდო)",
+        ["baggage.summary"] = "დაახლოებით {0:0.##} {1} ერთ მგზავრზე ერთი ჩაბარებული ჩანთისთვის (წასვლა და დაბრუნება) × {2} მგზავრი{3}; ტარიფში არ შედის.",
+        ["baggage.basis"] = "ერთი ჩაბარებული ჩანთის ჩვეულებრივი ონლაინ ფასი ამ ავიაკომპანიებში; დაჯავშნისას ფასი შეიძლება განსხვავდებოდეს.",
 
         ["note.amadeus"] = "რეალური ტარიფი Amadeus Flight Offers Search-იდან (ჯამი ყველა მგზავრზე, გადასახადების ჩათვლით). Amadeus დაჯავშნის ბმულს არ იძლევა: დაჯავშნეთ ავიაკომპანიასთან ან ტურისტულ სააგენტოში.",
         ["note.baggageUnknown"] = "ჩაბარებული ბარგის ნორმა პროვაიდერს არ მიუთითებია.",
@@ -439,6 +449,8 @@ public static class T
         ["api.alreadyFinished"] = "ძიება უკვე დასრულებულია სტატუსით „{0}“.",
         ["resource.tripSearch"] = "ძიება",
         ["resource.tripPlan"] = "გეგმა",
+        ["resource.flightOption"] = "ფრენის ვარიანტი",
+        ["api.switchFlightBusy"] = "ეს ფრენა სხვა მოთხოვნით ინახება; ცოტა ხანში სცადეთ თავიდან.",
         ["resource.journey"] = "დაჯავშნილი მოგზაურობა",
         ["journey.dayOutsideTrip"] = "ეს დღე მოგზაურობაში არ შედის.",
         ["journey.dayInFuture"] = "ეს დღე ჯერ არ დამდგარა. მონიშნეთ, როცა იქ იქნებით.",
@@ -451,6 +463,8 @@ public static class T
         ["auth.failedTitle"] = "შესვლა ვერ მოხერხდა",
 
         ["val.originRequired"] = "მიუთითეთ გაფრენის აეროპორტი.",
+        ["val.hopPoint"] = "მიუთითეთ საწყისი და საბოლოო წერტილი სწორი განედითა და გრძედით.",
+        ["val.hopWhen"] = "მიუთითეთ გამგზავრების თარიღი და დრო.",
         ["val.originFormat"] = "გაფრენის აეროპორტი უნდა იყოს 3-ასოიანი IATA კოდი.",
         ["val.originUnsupported"] = "ეს გაფრენის აეროპორტი არ არის მხარდაჭერილი.",
         ["val.duration"] = "მოგზაურობის ხანგრძლივობა უნდა იყოს {0}-დან {1} დღემდე.",

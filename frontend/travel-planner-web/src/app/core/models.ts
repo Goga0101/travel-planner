@@ -3,7 +3,7 @@
 export type TripSearchStatus = 'Queued' | 'Running' | 'Completed' | 'CompletedNoMatch' | 'Failed' | 'Cancelled';
 export type DestinationMode = 'Automatic' | 'Manual';
 export type DataMode = 'Live' | 'Demo';
-export type PlanItemType = 'Flight' | 'Accommodation' | 'Transfer' | 'Fee' | 'DailyExpenseEstimate' | 'Contingency';
+export type PlanItemType = 'Flight' | 'Accommodation' | 'Transfer' | 'Fee' | 'DailyExpenseEstimate' | 'Contingency' | 'BaggageEstimate';
 export type TransferDirection = 'None' | 'AirportToAccommodation' | 'AccommodationToAirport';
 export type VerificationStatus = 'Live' | 'Cached' | 'Estimate' | 'Demo' | 'Unavailable' | 'Verified';
 export type BudgetFitStatus = 'WithinBudget' | 'WithinBudgetIncomplete' | 'OverBudget' | 'Unknown';
@@ -239,6 +239,36 @@ export interface FlightLegSummaryDto {
   toCity?: string;
   /** Connection airports in order, with their city in the request language. */
   via: ViaStopDto[];
+  /** The connection needs a change of airport (e.g. Milan BGY → MXP) on your own. */
+  airportChange?: boolean;
+}
+
+/** A cheaper or quicker flight than a plan's, a day earlier or later at either end (or on the same days). */
+export interface FlightAlternativeDto {
+  departureDate: string;
+  returnDate: string;
+  signature: string;
+  price: number;
+  currency: string;
+  /** Negative = cheaper than the plan's flight. */
+  priceDifference?: number;
+  durationMinutes?: number;
+  /** Negative = quicker than the plan's flight. */
+  durationDifferenceMinutes?: number;
+  cheaper: boolean;
+  faster: boolean;
+  selfTransfer: boolean;
+  /** Hotel nights to pay compared with the plan (+ = more nights). */
+  nightsChange?: number;
+  outbound: FlightLegSummaryDto;
+  inbound: FlightLegSummaryDto;
+}
+
+export interface FlightAlternativesDto {
+  currentPrice?: number;
+  currency: string;
+  currentDurationMinutes?: number;
+  alternatives: FlightAlternativeDto[];
 }
 
 export interface ViaStopDto {

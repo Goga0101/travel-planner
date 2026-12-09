@@ -3,11 +3,10 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ApiService } from '../../core/api.service';
 import { RouterLink } from '@angular/router';
 import { CategoryPipe } from '../../core/i18n/category.pipe';
-import { TranslationKey, en } from '../../core/i18n/en';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { TranslatePipe } from '../../core/i18n/translate.pipe';
-import { HotelPricesDto, SourceVerificationDto, TripPlanSummaryDto } from '../../core/models';
-import { BudgetFitBadgeComponent, VerificationBadgeComponent } from '../../shared/badges';
+import { HotelPricesDto, TripPlanSummaryDto } from '../../core/models';
+import { BudgetFitBadgeComponent } from '../../shared/badges';
 import { destinationPhoto, destinationSrcset } from '../../core/destination-photos';
 import { SavedTripsService } from '../../core/local-lists';
 import { SelectedStayService, tripTotal } from '../../core/selected-stay.service';
@@ -15,11 +14,12 @@ import { IconComponent } from '../../shared/icon.component';
 import { LocalDatePipe, MinutesPipe, MoneyPipe, StopsPipe } from '../../shared/pipes';
 import { AirlineComponent } from '../../shared/airline.component';
 import { FlightRouteComponent, FlightTimelineComponent } from '../../shared/flight-route.component';
+import { FlightAlternativesComponent } from './flight-alternatives.component';
 
 @Component({
   selector: 'app-plan-card',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [LocalDatePipe, RouterLink, MoneyPipe, MinutesPipe, StopsPipe, TranslatePipe, CategoryPipe, BudgetFitBadgeComponent, VerificationBadgeComponent, IconComponent, FlightRouteComponent, FlightTimelineComponent, AirlineComponent],
+  imports: [LocalDatePipe, RouterLink, MoneyPipe, MinutesPipe, StopsPipe, TranslatePipe, CategoryPipe, BudgetFitBadgeComponent, IconComponent, FlightRouteComponent, FlightTimelineComponent, AirlineComponent, FlightAlternativesComponent],
   template: `
     @let p = plan();
     <article class="card plan-card" [class.plan-over]="p.budgetFit === 'OverBudget'" [class.plan-top]="p.rank === 1"
@@ -58,6 +58,9 @@ import { FlightRouteComponent, FlightTimelineComponent } from '../../shared/flig
                 · {{ i.durationMinutes | minutes }} · {{ i.stops | stops }}
                 @for (c of i.carriers; track c) { · <app-airline [code]="c" /> }
               </p>
+            }
+            @if (f.outbound?.airportChange || f.inbound?.airportChange) {
+              <p class="small text-warn">{{ 'flight.airportChangeWarn' | t }}</p>
             }
           } @else {
             <p class="muted">{{ 'card.noFlight' | t }}</p>
@@ -98,6 +101,7 @@ import { FlightRouteComponent, FlightTimelineComponent } from '../../shared/flig
             </div>
           </section>
 
+          @if (p.transfer?.selectedOption || p.transfer?.estimatedCost !== undefined) {
           <section class="plan-tile">
             <app-icon name="train" [size]="18" class="plan-tile-icon" />
             <div>
@@ -112,25 +116,16 @@ import { FlightRouteComponent, FlightTimelineComponent } from '../../shared/flig
                     {{ 'card.costUnavailable' | t }}
                   }
                 </p>
-              } @else {
-                <p class="muted">{{ 'card.noTransfer' | t }}</p>
               }
             </div>
           </section>
+          }
         </div>
 
-        @if (p.missingCostCategories.length) {
+        @if (p.missingCostCategories.length && !prices()) {
           <p class="alert alert-warn small">{{ 'card.missingCosts' | t: { list: (p.missingCostCategories | category) } }}</p>
         }
 
-        <div class="sources" [attr.aria-label]="'card.sources' | t">
-          @for (s of p.sources; track $index) {
-            <span class="source">
-              <span class="small muted">{{ sourceKey(s) | t }}</span>
-              <app-verification-badge [status]="s.verification" [expired]="s.isExpired" />
-            </span>
-          }
-        </div>
       </div>
 
       <aside class="plan-side">
@@ -153,14 +148,19 @@ import { FlightRouteComponent, FlightTimelineComponent } from '../../shared/flig
         }
         <div class="plan-side-actions">
           <a class="btn btn-dark" [routerLink]="i18n.path('plans', p.id)">{{ 'card.viewDetails' | t }} <app-icon name="arrowRight" [size]="16" /></a>
+          @if (p.flight) {
+            <button type="button" class="btn btn-sm btn-secondary" (click)="altOpen.set(true)">
+              <app-icon name="calendar" [size]="15" /> {{ 'card.betterOption' | t }}
+            </button>
+          }
           <button type="button" class="btn btn-sm btn-ghost save-toggle" [class.is-saved]="saved()" [attr.aria-pressed]="saved()" (click)="toggleSaved()"
                   [attr.aria-label]="(saved() ? 'plan.saved' : 'plan.save') | t">
             <app-icon name="heart" [size]="16" /> {{ (saved() ? 'plan.saved' : 'plan.save') | t }}
           </button>
         </div>
-        <p class="small muted plan-score" [title]="scoreText()">{{ 'card.score' | t: { score: round(p.score) } }}</p>
       </aside>
     </article>
+    @if (altOpen()) { <app-flight-alternatives [plan]="p" (closed)="altOpen.set(false)" /> }
   `,
 })
 export class PlanCardComponent {
@@ -207,23 +207,12 @@ export class PlanCardComponent {
     return this.savedTrips.isSaved(this.plan().id);
   });
 
+  /** The "better flight ±1 day" popup. */
+  protected readonly altOpen = signal(false);
+
   protected toggleSaved(): void {
     this.savedTrips.toggle(this.plan());
   }
 
-  protected readonly round = Math.round;
 
-  protected readonly scoreText = computed(() =>
-    Object.entries(this.plan().scoreBreakdown)
-      .map(([k, v]) => {
-        const key = `score.${k}`;
-        return `${key in en ? this.i18n.t(key as TranslationKey) : k} ${v}`;
-      })
-      .join(', '),
-  );
-
-  protected sourceKey(s: SourceVerificationDto): TranslationKey {
-    if (s.type !== 'Transfer') return `itemType.${s.type}`;
-    return s.direction === 'AirportToAccommodation' ? 'card.transferIn' : 'card.transferOut';
-  }
 }

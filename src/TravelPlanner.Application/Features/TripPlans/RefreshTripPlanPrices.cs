@@ -47,10 +47,12 @@ public sealed class RefreshTripPlanPricesHandler(
 
         // Flight
         var flightIndex = drafts.FindIndex(d => d.Type == PlanItemType.Flight);
+        FlightItemDetails? flightDetails = flightIndex >= 0 ? Deserialize<FlightItemDetails>(drafts[flightIndex].DetailsJson) : null;
+        FlightOffer? newFlight = null;
         if (flightIndex >= 0)
         {
             var old = drafts[flightIndex];
-            var details = Deserialize<FlightItemDetails>(old.DetailsJson);
+            var details = flightDetails;
             // Older plans carry the former provider label, e.g. "Aviasales (Travelpayouts)" for "Aviasales".
             var provider = flightProviders.FirstOrDefault(p => p.Name == old.Provider || old.Provider.StartsWith(p.Name + " (", StringComparison.Ordinal));
             if (provider is null || details is null)
@@ -81,11 +83,11 @@ public sealed class RefreshTripPlanPricesHandler(
                 }
                 else if (result.Data!.FirstOrDefault(o => o.Signature == old.ProviderOfferId) is { } same)
                 {
-                    drafts[flightIndex] = PlanItemDraftFactory.Flight(same, plan.Travelers);
+                    drafts[flightIndex] = PlanItemDraftFactory.Flight(newFlight = same, plan.Travelers);
                 }
                 else if (FlightFilter.Apply(result.Data!, search.Preferences, now).MinBy(o => o.TotalPrice) is { } alternative)
                 {
-                    drafts[flightIndex] = PlanItemDraftFactory.Flight(alternative, plan.Travelers);
+                    drafts[flightIndex] = PlanItemDraftFactory.Flight(newFlight = alternative, plan.Travelers);
                     warnings.Add(T.Get("refresh.flightReplaced", provider.Name));
                 }
                 else
@@ -99,6 +101,18 @@ public sealed class RefreshTripPlanPricesHandler(
                 }
             }
         }
+
+        // The bag estimate follows the (re-priced) flight's airlines.
+        if (newFlight is not null)
+        {
+            drafts.RemoveAll(d => d.Type == PlanItemType.BaggageEstimate);
+            if (search.Preferences.IncludeCheckedBaggage &&
+                PlanItemDraftFactory.CheckedBaggage(newFlight, plan.Travelers, budgetOptions.Value, now) is { } bags)
+                drafts.Insert(drafts.FindIndex(d => d.Type == PlanItemType.Flight) + 1, bags);
+        }
+
+        // The nights follow the flight: check-in the day it lands, check-out the day the return leaves.
+        var stayDates = StayDates.For(dates, newFlight?.Outbound ?? flightDetails?.Outbound, newFlight?.Inbound ?? flightDetails?.Inbound);
 
         // Accommodation (+ its fees)
         var accIndex = drafts.FindIndex(d => d.Type == PlanItemType.Accommodation);
@@ -114,7 +128,7 @@ public sealed class RefreshTripPlanPricesHandler(
             {
                 var rooms = (int)Math.Ceiling(plan.Travelers / 2.0);
                 var result = await provider.SearchAsync(new AccommodationSearchRequest(destination.Id, destination.CityIn(T.CurrentLanguage), destination.CountryCode,
-                    destination.BookingComCityId, destination.Latitude, destination.Longitude, dates.CheckIn, dates.CheckOut, plan.Travelers, rooms,
+                    destination.BookingComCityId, destination.Latitude, destination.Longitude, stayDates.CheckIn, stayDates.CheckOut, plan.Travelers, rooms,
                     plan.Currency, search.Preferences.MinAccommodationStars, planningOptions.Value.MaxAccommodationResults), ct);
 
                 if (!result.Succeeded)
@@ -128,7 +142,7 @@ public sealed class RefreshTripPlanPricesHandler(
                     if (result.Data!.FirstOrDefault(o => o.PropertyId == old.ProviderOfferId) is { } same)
                     {
                         drafts.RemoveAt(accIndex);
-                        drafts.InsertRange(accIndex, PlanItemDraftFactory.Accommodation(same, dates, plan.Travelers, rooms));
+                        drafts.InsertRange(accIndex, PlanItemDraftFactory.Accommodation(same, stayDates, plan.Travelers, rooms));
                     }
                     else
                     {

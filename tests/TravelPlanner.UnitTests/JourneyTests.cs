@@ -109,6 +109,45 @@ public class JourneyTests
     }
 
     [Fact]
+    public void The_Evening_Before_Email_Says_The_Trip_Starts_Tomorrow()
+    {
+        var user = new User("Nino", "nino@example.com", null, DateTime.UtcNow);
+        var j = NewJourney();
+        j.DepartureLocal = Start.ToDateTime(new TimeOnly(5, 30));
+        var evening = Start.AddDays(-1).ToDateTime(new TimeOnly(20, 30));
+
+        Assert.True(TripReminderSchedule.FlightEmailDue(j, evening));
+        Assert.True(TripReminderSchedule.SentEveningBefore(j, evening, j.DepartureLocal));
+        Assert.False(TripReminderSchedule.SentEveningBefore(j, Start.ToDateTime(new TimeOnly(6, 0)), Start.ToDateTime(new TimeOnly(14, 0))));
+
+        var ka = TripEmails.FlightWishes(user, j, "https://example.org", tomorrow: true);
+        Assert.Contains("ხვალ იწყება", ka.Text);
+        Assert.DoesNotContain("დღეს იწყება", ka.Text);
+        j.Lang = "en";
+        Assert.Contains("starts tomorrow", TripEmails.FlightWishes(user, j, "https://example.org", tomorrow: true).Text);
+        Assert.Contains("starts today", TripEmails.FlightWishes(user, j, "https://example.org").Text);
+    }
+
+    [Fact]
+    public void The_Departure_Is_Converted_From_The_Origin_Airports_Time_Zone()
+    {
+        var tbilisi = TimeZoneInfo.FindSystemTimeZoneById("Asia/Tbilisi");
+        var london = TimeZoneInfo.FindSystemTimeZoneById("Europe/London");
+        var j = NewJourney();
+        // 06:30 in London (winter, UTC+0) is 10:30 in Tbilisi (UTC+4): not an early flight there, so no evening e-mail.
+        j.DepartureLocal = Start.ToDateTime(new TimeOnly(6, 30));
+        var departure = TripReminderSchedule.DepartureInZone(j.DepartureLocal, london, tbilisi);
+
+        Assert.Equal(Start.ToDateTime(new TimeOnly(10, 30)), departure);
+        Assert.False(TripReminderSchedule.FlightEmailDue(j, Start.AddDays(-1).ToDateTime(new TimeOnly(20, 30)), departure));
+        Assert.True(TripReminderSchedule.FlightEmailDue(j, Start.ToDateTime(new TimeOnly(6, 0)), departure));
+        // The stored local time alone would have looked like an early flight.
+        Assert.True(TripReminderSchedule.FlightEmailDue(j, Start.AddDays(-1).ToDateTime(new TimeOnly(20, 30))));
+        // Unknown origin zone: the time is taken as it is.
+        Assert.Equal(j.DepartureLocal, TripReminderSchedule.DepartureInZone(j.DepartureLocal, null, tbilisi));
+    }
+
+    [Fact]
     public void Completes_When_Every_Day_Is_Ticked_And_Reopens_When_One_Is_Unticked()
     {
         var j = NewJourney();

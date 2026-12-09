@@ -17,11 +17,11 @@ public sealed record GetStayRouteQuery(Guid PlanId, double? Latitude, double? Lo
 
 /// <summary>
 /// Public transport between two stops of a planned day (the hotel, a café, a sight…), leaving at Date + Time local time,
-/// with the ticket for each ride.
+/// with the ticket for each ride. Both points, the date and the time are required (null = missing from the request).
 /// </summary>
 public sealed record GetHopRouteQuery(
-    Guid PlanId, double FromLatitude, double FromLongitude, string? FromName, double ToLatitude, double ToLongitude, string? ToName,
-    DateOnly Date, TimeOnly Time) : IRequest<RouteDirectionDto>;
+    Guid PlanId, double? FromLatitude, double? FromLongitude, string? FromName, double? ToLatitude, double? ToLongitude, string? ToName,
+    DateOnly? Date, TimeOnly? Time) : IRequest<RouteDirectionDto>;
 
 /// <summary>How to pay for one ride: the matching guide option (or the city's normal ticket), and whether it can be bought online.</summary>
 public sealed record LegTicketDto(string? Name, decimal? Price, string? Currency, bool? BuyOnline, string? BuyUrl, string? Note, string? InfoUrl, bool CityTicket);
@@ -70,10 +70,15 @@ public sealed class GetHopRouteValidator : AbstractValidator<GetHopRouteQuery>
 {
     public GetHopRouteValidator()
     {
-        RuleFor(x => x.FromLatitude).InclusiveBetween(-90, 90);
-        RuleFor(x => x.ToLatitude).InclusiveBetween(-90, 90);
-        RuleFor(x => x.FromLongitude).InclusiveBetween(-180, 180);
-        RuleFor(x => x.ToLongitude).InclusiveBetween(-180, 180);
+        // Missing coordinates (or 0,0 – what an unset number binds to) would route from the Gulf of Guinea.
+        RuleFor(x => x.FromLatitude).NotNull().WithMessage(_ => T.Get("val.hopPoint")).InclusiveBetween(-90, 90);
+        RuleFor(x => x.ToLatitude).NotNull().WithMessage(_ => T.Get("val.hopPoint")).InclusiveBetween(-90, 90);
+        RuleFor(x => x.FromLongitude).NotNull().WithMessage(_ => T.Get("val.hopPoint")).InclusiveBetween(-180, 180);
+        RuleFor(x => x.ToLongitude).NotNull().WithMessage(_ => T.Get("val.hopPoint")).InclusiveBetween(-180, 180);
+        RuleFor(x => x).Must(x => !(x.FromLatitude == 0 && x.FromLongitude == 0) && !(x.ToLatitude == 0 && x.ToLongitude == 0))
+            .WithName("coordinates").WithMessage(_ => T.Get("val.hopPoint"));
+        RuleFor(x => x.Date).NotNull().WithMessage(_ => T.Get("val.hopWhen"));
+        RuleFor(x => x.Time).NotNull().WithMessage(_ => T.Get("val.hopWhen"));
         RuleFor(x => x.FromName).MaximumLength(200);
         RuleFor(x => x.ToName).MaximumLength(200);
     }
@@ -101,28 +106,26 @@ public sealed class GetStayRouteHandler(
                    ?? throw new NotFoundException("resource.tripPlan", request.PlanId);
         var destination = plan.Destination!;
         var language = T.CurrentLanguage;
-        var airport = GetNearbyPlacesHandler.ArrivalAirport(plan);
+        var airports = await PlanAirports.ResolveAsync(db, plan, cancellationToken);
+        var airport = airports.Arrival;
+        var returnAirport = airports.Return ?? airport;
         var stayIsCentre = request.Latitude is null;
         var (stayLat, stayLon) = stayIsCentre ? (destination.Latitude, destination.Longitude) : (request.Latitude!.Value, request.Longitude!.Value);
         var stayName = stayIsCentre ? T.Get("route.cityCentre", destination.CityIn(language)) : request.Name?.Trim() is { Length: > 0 } n ? n : T.Get("route.yourStay");
 
-        FlightItemDetails? flight = null;
-        if (plan.Items.FirstOrDefault(i => i.Type == PlanItemType.Flight) is { } item)
-        {
-            try { flight = JsonSerializer.Deserialize<FlightItemDetails>(item.DetailsJson, AppJson.Options); }
-            catch (JsonException) { }
-        }
+        var flight = PlanAirports.FlightOf(plan);
 
         var zone = TimeZoneFor(airport?.IataCode ?? destination.Code);
         RouteDirectionDto? toStay = null, toAirport = null;
-        if (airport is not null)
+        if (airport is not null && returnAirport is not null)
         {
-            var airportName = airport.NameIn(language);
             var arrive = (flight?.Outbound.ArrivalLocal ?? plan.DepartureDate.ToDateTime(new TimeOnly(12, 0))).Add(AfterLanding);
             var leave = (flight?.Inbound.DepartureLocal ?? plan.ReturnDate.ToDateTime(new TimeOnly(15, 0))).Subtract(BeforeTakeOff);
             // One after the other: out of town both may plan through the database, which serves one query at a time per request.
-            toStay = await DirectionAsync(airportName, airport.Latitude, airport.Longitude, stayName, stayLat, stayLon, arrive, zone, cancellationToken);
-            toAirport = await DirectionAsync(stayName, stayLat, stayLon, airportName, airport.Latitude, airport.Longitude, leave, zone, cancellationToken);
+            // Back to the airport the return flight leaves from, which may not be the one the trip arrived at.
+            toStay = await DirectionAsync(airport.NameIn(language), airport.Latitude, airport.Longitude, stayName, stayLat, stayLon, arrive, zone, cancellationToken);
+            toAirport = await DirectionAsync(stayName, stayLat, stayLon, returnAirport.NameIn(language), returnAirport.Latitude, returnAirport.Longitude, leave,
+                TimeZoneFor(returnAirport.IataCode) ?? zone, cancellationToken);
         }
 
         var guide = guides.Get(destination.Code);
@@ -140,10 +143,11 @@ public sealed class GetStayRouteHandler(
         var plan = await TripPlanLoader.LoadAsync(db, request.PlanId, tracking: false, cancellationToken)
                    ?? throw new NotFoundException("resource.tripPlan", request.PlanId);
         var destination = plan.Destination!;
-        var airport = GetNearbyPlacesHandler.ArrivalAirport(plan);
+        var airport = (await PlanAirports.ResolveAsync(db, plan, cancellationToken)).Arrival;
         var zone = TimeZoneFor(airport?.IataCode ?? destination.Code);
-        var direction = await DirectionAsync(Label(request.FromName), request.FromLatitude, request.FromLongitude,
-            Label(request.ToName), request.ToLatitude, request.ToLongitude, request.Date.ToDateTime(request.Time), zone, cancellationToken);
+        var direction = await DirectionAsync(Label(request.FromName), request.FromLatitude!.Value, request.FromLongitude!.Value,
+            Label(request.ToName), request.ToLatitude!.Value, request.ToLongitude!.Value, request.Date!.Value.ToDateTime(request.Time!.Value), zone,
+            cancellationToken);
         if (guides.Get(destination.Code) is not { } guide) return direction;
         // The city's normal ticket also helps when no timetable is known (the visitor follows the map link).
         var cityTicket = TicketFor(new TransitLegDto("BUS", null, null, "", "", "", "", 0, null, null, null), guide, T.CurrentLanguage);

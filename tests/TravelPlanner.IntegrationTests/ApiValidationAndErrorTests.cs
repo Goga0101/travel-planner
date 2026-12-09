@@ -22,7 +22,7 @@ public sealed class ApiValidationAndErrorTests(PostgresFixture fixture) : ApiTes
             durationDays = 1,
             travelers = 0,
             budgetAmount = -1,
-            budgetCurrency = "GEL",
+            budgetCurrency = "XYZ",
             destinationMode = "Manual"
         }, Ct);
 
@@ -73,6 +73,37 @@ public sealed class ApiValidationAndErrorTests(PostgresFixture fixture) : ApiTes
         var response = await client.PostAsync("/api/v1/trip-searches", new StringContent("{oops", Encoding.UTF8, "application/json"), Ct);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Theory]
+    [InlineData("?date=2026-12-20&time=10:00")]
+    [InlineData("?fromLat=41.38&fromLon=2.17&date=2026-12-20&time=10:00")]
+    [InlineData("?fromLat=0&fromLon=0&toLat=0&toLon=0&date=2026-12-20&time=10:00")]
+    [InlineData("?fromLat=41.38&fromLon=2.17&toLat=41.40&toLon=2.19")]
+    public async Task A_Hop_Without_Both_Points_Or_A_Time_Is_A_400(string query)
+    {
+        await using var factory = CreateFactory();
+        var client = factory.CreateClient();
+
+        var response = await client.GetAsync($"/api/v1/trip-plans/{Guid.NewGuid()}/hop{query}", Ct);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var problem = await response.Content.ReadFromJsonAsync<JsonElement>(Ct);
+        Assert.True(problem.TryGetProperty("errors", out _));
+    }
+
+    [Fact]
+    public async Task Gel_Is_Accepted_As_Budget_Currency()
+    {
+        await using var factory = CreateFactory();
+        var client = factory.CreateClient();
+        var body = JsonSerializer.SerializeToElement(SearchBody(), Json);
+        var withGel = JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(body.GetRawText())!;
+        withGel["budgetCurrency"] = JsonSerializer.SerializeToElement("GEL");
+
+        var response = await client.PostAsJsonAsync("/api/v1/trip-searches", withGel, Ct);
+
+        Assert.Equal(HttpStatusCode.Accepted, response.StatusCode);
     }
 
     [Theory]

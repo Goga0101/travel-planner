@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using TravelPlanner.Application.Common;
+using TravelPlanner.Application.Providers;
 using TravelPlanner.Domain.Entities;
 using TravelPlanner.Domain.Enums;
 
@@ -38,13 +39,42 @@ public sealed class TripReminderOptions
 /// </summary>
 public static class TripReminderSchedule
 {
-    public static bool FlightEmailDue(Journey j, DateTime nowLocal)
+    /// <summary>Due-check with the departure as stored (already in the reminder zone).</summary>
+    public static bool FlightEmailDue(Journey j, DateTime nowLocal) => FlightEmailDue(j, nowLocal, j.DepartureLocal);
+
+    /// <param name="departure">The outbound departure in the reminder zone (see <see cref="DepartureInZone"/>); null = unknown.</param>
+    public static bool FlightEmailDue(Journey j, DateTime nowLocal, DateTime? departure)
     {
         if (j.Status != JourneyStatus.Booked || j.FlightEmailSentAtUtc is not null) return false;
-        var day = j.StartDate.ToDateTime(TimeOnly.MinValue);
-        var sendAt = j.DepartureLocal is { } dep && dep.TimeOfDay < TimeSpan.FromHours(9) ? day.AddHours(-4) : day.AddHours(6);
-        var deadline = j.DepartureLocal ?? day.AddDays(1);
+        var sendAt = SendAt(j, departure);
+        var deadline = departure ?? DepartureDay(j, departure).AddDays(1);
         return nowLocal >= sendAt && nowLocal < deadline;
+    }
+
+    /// <summary>True when the flight e-mail goes out the evening before (so it should say "tomorrow", not "today").</summary>
+    public static bool SentEveningBefore(Journey j, DateTime nowLocal, DateTime? departure) =>
+        DateOnly.FromDateTime(nowLocal) < DateOnly.FromDateTime(DepartureDay(j, departure));
+
+    /// <summary>
+    /// The outbound departure, which is stored in the origin airport's local time, converted to the reminder zone
+    /// (a 05:30 flight from London is 09:30 in Tbilisi). Unchanged when the origin zone is unknown.
+    /// </summary>
+    public static DateTime? DepartureInZone(DateTime? departureLocal, TimeZoneInfo? originZone, TimeZoneInfo reminderZone)
+    {
+        if (departureLocal is not { } dep || originZone is null || originZone.Id == reminderZone.Id) return departureLocal;
+        var unspecified = DateTime.SpecifyKind(dep, DateTimeKind.Unspecified);
+        // A time skipped by a clock change does not exist there: shift it past the gap rather than fail.
+        if (originZone.IsInvalidTime(unspecified)) unspecified = unspecified.AddHours(1);
+        return TimeZoneInfo.ConvertTime(unspecified, originZone, reminderZone);
+    }
+
+    private static DateTime DepartureDay(Journey j, DateTime? departure) =>
+        departure?.Date ?? j.StartDate.ToDateTime(TimeOnly.MinValue);
+
+    private static DateTime SendAt(Journey j, DateTime? departure)
+    {
+        var day = DepartureDay(j, departure);
+        return departure is { } dep && dep.TimeOfDay < TimeSpan.FromHours(9) ? day.AddHours(-4) : day.AddHours(6);
     }
 
     public static bool StartEmailDue(Journey j, DateTime nowLocal)
@@ -58,7 +88,8 @@ public static class TripReminderSchedule
 /// <summary>The reminder e-mails, in Georgian or English. Every inserted value is HTML-encoded.</summary>
 public static class TripEmails
 {
-    public static EmailMessage FlightWishes(User user, Journey j, string siteUrl)
+    /// <param name="tomorrow">Sent the evening before an early flight: the trip starts tomorrow, not today.</param>
+    public static EmailMessage FlightWishes(User user, Journey j, string siteUrl, bool tomorrow = false)
     {
         var ka = j.Lang == "ka";
         var first = FirstName(user.Name);
@@ -67,9 +98,9 @@ public static class TripEmails
             : null;
         var subject = ka ? $"მშვიდობიან ფრენას გისურვებთ, {first}! ✈️" : $"Have a good flight, {first}! ✈️";
         string[] lines = ka
-            ? [$"გამარჯობა, {first}!", $"დღეს იწყება შენი მოგზაურობა. მიმართულება: {j.City}.", .. when is null ? Array.Empty<string>() : [when],
+            ? [$"გამარჯობა, {first}!", $"{(tomorrow ? "ხვალ" : "დღეს")} იწყება შენი მოგზაურობა. მიმართულება: {j.City}.", .. when is null ? Array.Empty<string>() : [when],
                "გისურვებთ მშვიდობიან ფრენას და დაუვიწყარ დღეებს.", "მადლობა, რომ მოგზაურობის დასაგეგმად Tripora აირჩიე!"]
-            : [$"Hello {first},", $"Your trip starts today. Destination: {j.City}.", .. when is null ? Array.Empty<string>() : [when],
+            : [$"Hello {first},", $"Your trip starts {(tomorrow ? "tomorrow" : "today")}. Destination: {j.City}.", .. when is null ? Array.Empty<string>() : [when],
                "We wish you a safe flight and unforgettable days.", "Thank you for planning your trip with Tripora!"];
         return Build(user, subject, lines, [(ka ? "მოგზაურობის გეგმა" : "Your trip plan", PlanUrl(siteUrl, j))]);
     }
@@ -118,7 +149,8 @@ public static class TripEmails
 public sealed record SendTripRemindersCommand : IRequest<int>;
 
 public sealed class SendTripRemindersHandler(
-    IApplicationDbContext db, IEmailSender email, TimeProvider clock, IOptions<TripReminderOptions> options, ILogger<SendTripRemindersHandler> logger)
+    IApplicationDbContext db, IEmailSender email, TimeProvider clock, IOptions<TripReminderOptions> options, IWorldPlaces world,
+    ILogger<SendTripRemindersHandler> logger)
     : IRequestHandler<SendTripRemindersCommand, int>
 {
     public async Task<int> Handle(SendTripRemindersCommand request, CancellationToken cancellationToken)
@@ -126,7 +158,8 @@ public sealed class SendTripRemindersHandler(
         if (!email.IsConfigured) return 0;
         var o = options.Value;
         var nowUtc = clock.GetUtcNow().UtcDateTime;
-        var nowLocal = TimeZoneInfo.ConvertTimeFromUtc(nowUtc, ZoneOrUtc(o.TimeZone));
+        var zone = ZoneOrUtc(o.TimeZone);
+        var nowLocal = TimeZoneInfo.ConvertTimeFromUtc(nowUtc, zone);
         var today = DateOnly.FromDateTime(nowLocal);
         // Departure tomorrow (evening-before e-mail) back to the second day of the trip.
         var from = today.AddDays(-1);
@@ -138,15 +171,27 @@ public sealed class SendTripRemindersHandler(
             .Join(db.Users.Where(u => u.Email != null), j => j.UserId, u => u.Id, (j, u) => new { Journey = j, User = u })
             .ToListAsync(cancellationToken);
 
+        // The stored departure time is the origin airport's local time: the origin's time zone converts it to the reminder zone.
+        var planIds = candidates.Where(c => c.Journey.FlightEmailSentAtUtc == null && c.Journey.DepartureLocal != null)
+            .Select(c => c.Journey.TripPlanId).Distinct().ToList();
+        var flights = planIds.Count == 0
+            ? []
+            : await db.TripPlanItems.Where(i => planIds.Contains(i.TripPlanId) && i.Type == PlanItemType.Flight)
+                .Select(i => new { i.TripPlanId, i.DetailsJson }).ToListAsync(cancellationToken);
+        var originZones = flights.GroupBy(f => f.TripPlanId)
+            .ToDictionary(g => g.Key, g => OriginZone(g.First().DetailsJson));
+
         var sent = 0;
         foreach (var c in candidates)
         {
             var site = o.SiteUrl.TrimEnd('/');
             try
             {
-                if (TripReminderSchedule.FlightEmailDue(c.Journey, nowLocal))
+                var departure = TripReminderSchedule.DepartureInZone(c.Journey.DepartureLocal, originZones.GetValueOrDefault(c.Journey.TripPlanId), zone);
+                if (TripReminderSchedule.FlightEmailDue(c.Journey, nowLocal, departure))
                 {
-                    await email.SendAsync(TripEmails.FlightWishes(c.User, c.Journey, site), cancellationToken);
+                    var tomorrow = TripReminderSchedule.SentEveningBefore(c.Journey, nowLocal, departure);
+                    await email.SendAsync(TripEmails.FlightWishes(c.User, c.Journey, site, tomorrow), cancellationToken);
                     c.Journey.MarkFlightEmailSent(nowUtc);
                     sent++;
                 }
@@ -165,6 +210,16 @@ public sealed class SendTripRemindersHandler(
             await db.SaveChangesAsync(cancellationToken);
         }
         return sent;
+    }
+
+    private TimeZoneInfo? OriginZone(string detailsJson)
+    {
+        string? origin;
+        try { origin = System.Text.Json.JsonSerializer.Deserialize<Planning.FlightItemDetails>(detailsJson, AppJson.Options)?.Outbound.DepartureAirport; }
+        catch (System.Text.Json.JsonException) { return null; }
+        if (string.IsNullOrWhiteSpace(origin) || world.FindCity(origin)?.TimeZone is not { } id) return null;
+        try { return TimeZoneInfo.FindSystemTimeZoneById(id); }
+        catch (Exception ex) when (ex is TimeZoneNotFoundException or InvalidTimeZoneException) { return null; }
     }
 
     private static TimeZoneInfo ZoneOrUtc(string id)

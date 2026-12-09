@@ -14,6 +14,8 @@ public sealed class ExchangeRateOptions
     public bool Enabled { get; set; } = true;
     /// <summary>European Central Bank euro foreign exchange reference rates (free, no key).</summary>
     public string EcbDailyUrl { get; set; } = "https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml";
+    /// <summary>National Bank of Georgia official rates (free, no key): GEL per <c>quantity</c> units of each currency.</summary>
+    public string NbgDailyUrl { get; set; } = "https://nbg.gov.ge/gw/api/ct/monetarypolicy/currencies/en/json";
     public int CacheHours { get; set; } = 6;
 }
 

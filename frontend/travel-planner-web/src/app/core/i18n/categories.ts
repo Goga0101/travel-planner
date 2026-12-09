@@ -9,6 +9,7 @@ export const CATEGORY_KEYS: Record<string, TranslationKey> = {
   'Food (estimate)': 'category.Food',
   'Local transport (estimate)': 'category.LocalTransport',
   Contingency: 'category.Contingency',
+  'Checked baggage (estimate)': 'category.Baggage',
 };
 
 export function categoryLabel(code: string, t: (key: TranslationKey) => string): string {

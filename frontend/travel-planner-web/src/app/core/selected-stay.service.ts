@@ -19,7 +19,7 @@ export interface StayPrice {
 const BOOKING_COM = 'BookingCom';
 
 function stayTotalOf(hp: HotelPricesDto, nightly: number): number {
-  return Math.round(nightly * hp.nights * Math.max(1, hp.rooms) * 100) / 100;
+  return Math.round(nightly * hp.nights * 100) / 100;
 }
 
 /** The hotel's price on Booking.com when listed there, otherwise on the cheapest site, for the whole stay. */

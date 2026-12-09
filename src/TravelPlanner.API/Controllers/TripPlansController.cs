@@ -28,6 +28,26 @@ public sealed class TripPlansController(ISender sender) : ControllerBase
     public Task<TripPlanDetailDto> RefreshPrices(Guid id, CancellationToken cancellationToken) =>
         sender.Send(new RefreshTripPlanPricesCommand(id), cancellationToken);
 
+    /// <summary>Cheaper or quicker flights a day earlier or later at either end (or on the same days) than the plan's.</summary>
+    [HttpGet("{id:guid}/flight-alternatives")]
+    [EnableRateLimiting(ApiConstants.RefreshPolicy)]
+    [ProducesResponseType<FlightAlternativesDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public Task<FlightAlternativesDto> GetFlightAlternatives(Guid id, CancellationToken cancellationToken) =>
+        sender.Send(new GetFlightAlternativesQuery(id), cancellationToken);
+
+    /// <summary>Chooses an alternative flight: a new plan with that flight and its dates in the same search.</summary>
+    [HttpPost("{id:guid}/switch-flight")]
+    [EnableRateLimiting(ApiConstants.RefreshPolicy)]
+    [ProducesResponseType<SwitchFlightResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public async Task<SwitchFlightResponse> SwitchFlight(Guid id, [FromBody] SwitchFlightRequest body, CancellationToken cancellationToken) =>
+        new(await sender.Send(new SwitchPlanFlightCommand(id, body.DepartureDate, body.ReturnDate, body.Signature), cancellationToken));
+
+    public sealed record SwitchFlightRequest(DateOnly DepartureDate, DateOnly ReturnDate, string Signature);
+    public sealed record SwitchFlightResponse(Guid PlanId);
+
     /// <summary>Official, allow-listed provider links for booking and transport information.</summary>
     [HttpGet("{id:guid}/outbound-links")]
     [ProducesResponseType<IReadOnlyList<OutboundLinkDto>>(StatusCodes.Status200OK)]
@@ -117,8 +137,8 @@ public sealed class TripPlansController(ISender sender) : ControllerBase
     [ProducesResponseType<RouteDirectionDto>(StatusCodes.Status200OK)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
-    public Task<RouteDirectionDto> GetHop(Guid id, [FromQuery] double fromLat, [FromQuery] double fromLon, [FromQuery] double toLat,
-        [FromQuery] double toLon, [FromQuery] DateOnly date, [FromQuery] TimeOnly time, [FromQuery] string? fromName = null,
+    public Task<RouteDirectionDto> GetHop(Guid id, [FromQuery] double? fromLat, [FromQuery] double? fromLon, [FromQuery] double? toLat,
+        [FromQuery] double? toLon, [FromQuery] DateOnly? date, [FromQuery] TimeOnly? time, [FromQuery] string? fromName = null,
         [FromQuery] string? toName = null, CancellationToken cancellationToken = default) =>
         sender.Send(new GetHopRouteQuery(id, fromLat, fromLon, fromName, toLat, toLon, toName, date, time), cancellationToken);
 }

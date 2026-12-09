@@ -36,6 +36,47 @@ public static class PlanItemDraftFactory
     }
 
     /// <summary>
+    /// Estimated checked-bag fees when a bag is wanted and the fare does not say one is included (cached fares never do):
+    /// one bag per person on every separately booked ticket, at the configured typical fee of its airline (the dearest
+    /// airline of a direction sold as one ticket). Null when a bag is included or the airlines usually include one.
+    /// </summary>
+    public static PlanItemDraft? CheckedBaggage(FlightOffer offer, int passengers, BudgetOptions options, DateTimeOffset nowUtc)
+    {
+        if (offer.IncludedCheckedBags is > 0 || passengers < 1 || string.IsNullOrWhiteSpace(options.CheckedBagFeeCurrency)) return null;
+
+        var carriers = new List<string>();
+        decimal Direction(bool isReturn, FlightItinerary leg)
+        {
+            var tickets = offer.Tickets.Where(t => t.IsReturn == isReturn).ToList();
+            if (tickets.Count > 1)
+            {
+                carriers.AddRange(tickets.Select(t => t.Carrier).OfType<string>());
+                return tickets.Sum(t => options.CheckedBagFeeFor(t.Carrier));
+            }
+            var legCarriers = leg.CarriersOr(tickets.FirstOrDefault()?.Carrier ?? offer.ValidatingCarrier);
+            carriers.AddRange(legCarriers);
+            return legCarriers.Count == 0 ? options.DefaultCheckedBagFee : legCarriers.Max(options.CheckedBagFeeFor);
+        }
+
+        var perPerson = Direction(false, offer.Outbound) + Direction(true, offer.Inbound);
+        if (perPerson <= 0) return null;
+        var airlines = string.Join(", ", carriers.Where(c => options.CheckedBagFeeFor(c) > 0).Distinct());
+        return new PlanItemDraft
+        {
+            Type = PlanItemType.BaggageEstimate,
+            Category = CostCategories.CheckedBaggage,
+            Title = T.Get("baggage.title"),
+            Summary = T.Get("baggage.summary", perPerson, options.CheckedBagFeeCurrency, passengers, airlines.Length > 0 ? $" ({airlines})" : ""),
+            Provider = T.Get("estimate.provider"),
+            Amount = perPerson * passengers,
+            Currency = options.CheckedBagFeeCurrency,
+            RetrievedAtUtc = nowUtc,
+            Verification = VerificationStatus.Estimate,
+            DetailsJson = AppJson.Serialize(new EstimateItemDetails(T.Get("baggage.basis"), perPerson, null, passengers, null))
+        };
+    }
+
+    /// <summary>
     /// Accommodation line plus one line per mandatory fee. Fees flagged as included in the provider price are
     /// emitted as informational lines (IncludedInTotal = false) so they are shown but never counted twice.
     /// </summary>

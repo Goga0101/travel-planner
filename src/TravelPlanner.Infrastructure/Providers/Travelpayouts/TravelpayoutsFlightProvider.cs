@@ -51,6 +51,8 @@ public sealed class TravelpayoutsTicket
     [JsonPropertyName("duration_to")] public int? DurationTo { get; set; }
     [JsonPropertyName("duration_back")] public int? DurationBack { get; set; }
     [JsonPropertyName("link")] public string? Link { get; set; }
+    /// <summary>When the fare was found (not always sent); the link's search_date (DDMMYYYY) is the fallback.</summary>
+    [JsonPropertyName("found_at")] public string? FoundAt { get; set; }
 }
 
 /// <summary>
@@ -87,16 +89,20 @@ public sealed class TravelpayoutsFlightOfferMapper(TravelpayoutsOptions options)
             var to = t.DestinationAirport ?? t.Destination ?? "";
             var airline = t.Airline ?? "";
             var route = AviasalesRoute.Parse(t.Link);
+            var viaOut = route.Via(0, from, to, t.Transfers);
+            var viaBack = route.Via(1, to, from, t.ReturnTransfers);
 
             // Arrival = departure + flight time, in the other end's UTC offset (the return departs from the destination and vice versa).
             DateTime? arrivalOut = t.DurationTo is > 0 ? dep.AddMinutes(t.DurationTo.Value).ToOffset(ret.Offset).DateTime : null;
             DateTime? arrivalBack = t.DurationBack is > 0 ? ret.AddMinutes(t.DurationBack.Value).ToOffset(dep.Offset).DateTime : null;
 
-            var outbound = new FlightItinerary(from, to, dep.DateTime, arrivalOut, Minutes(t.DurationTo), t.Transfers,
-                t.Transfers == 0 && airline.Length > 0 ? [new FlightSegment(airline, $"{airline}{flightNumber}", from, to, dep.DateTime, arrivalOut, Minutes(t.DurationTo))] : [],
-                route.Via(0, from, to, t.Transfers));
-            var inbound = new FlightItinerary(to, from, ret.DateTime, arrivalBack, Minutes(t.DurationBack), t.ReturnTransfers, [],
-                route.Via(1, to, from, t.ReturnTransfers));
+            // The ticket's airline is that of its outbound flight; the return falls back to it (no better data).
+            var outStops = Stops(t.Transfers, viaOut);
+            var outbound = new FlightItinerary(from, to, dep.DateTime, arrivalOut, Minutes(t.DurationTo), outStops,
+                outStops == 0 && airline.Length > 0 ? [new FlightSegment(airline, $"{airline}{flightNumber}", from, to, dep.DateTime, arrivalOut, Minutes(t.DurationTo))] : [],
+                viaOut, airline.Length > 0 ? [airline] : null);
+            var inbound = new FlightItinerary(to, from, ret.DateTime, arrivalBack, Minutes(t.DurationBack), Stops(t.ReturnTransfers, viaBack), [],
+                viaBack);
 
             offers.Add(new FlightOffer
             {
@@ -113,7 +119,7 @@ public sealed class TravelpayoutsFlightOfferMapper(TravelpayoutsOptions options)
                 BookingUrl = BuildLink(t.Link),
                 SourceNote = T.Get("note.travelpayouts"),
                 Verification = VerificationStatus.Cached,
-                RetrievedAtUtc = retrievedAtUtc,
+                RetrievedAtUtc = FoundAt(t.FoundAt, t.Link, retrievedAtUtc),
                 ExpiresAtUtc = null
             });
         }
@@ -131,6 +137,32 @@ public sealed class TravelpayoutsFlightOfferMapper(TravelpayoutsOptions options)
 
     private static TimeSpan? Minutes(int? m) => m is > 0 ? TimeSpan.FromMinutes(m.Value) : null;
 
+    /// <summary>
+    /// Flight changes of a direction: the API's count, unless it says non-stop while the route passes other airports
+    /// (then every connection airport is a stop). An airport change keeps the count and adds a code (see AirportChange).
+    /// </summary>
+    public static int Stops(int transfers, IReadOnlyList<string>? via) =>
+        transfers == 0 && via is { Count: > 0 } ? via.Count : transfers;
+
+    /// <summary>
+    /// When Aviasales users found a cached fare: found_at when sent, else the link's search_date (DDMMYYYY, start of that
+    /// day UTC), never later than <paramref name="now"/>. Falls back to now when neither is known.
+    /// </summary>
+    public static DateTimeOffset FoundAt(string? foundAt, string? link, DateTimeOffset now)
+    {
+        if (DateTimeOffset.TryParse(foundAt, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var found))
+            return found.ToUniversalTime() < now ? found.ToUniversalTime() : now;
+        if (link is not null && SearchDatePattern.Match(link) is { Success: true } m &&
+            DateOnly.TryParseExact(m.Groups[1].Value, "ddMMyyyy", CultureInfo.InvariantCulture, DateTimeStyles.None, out var day))
+        {
+            var searched = new DateTimeOffset(day.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
+            return searched < now ? searched : now;
+        }
+        return now;
+    }
+
+    private static readonly Regex SearchDatePattern = new(@"[?&]search_date=(\d{8})(?:&|$)", RegexOptions.Compiled);
+
     /// <summary>Times carry the airport's UTC offset; DateTime of the result is the local wall-clock time.</summary>
     private static bool TryParse(string? value, out DateTimeOffset dto) =>
         DateTimeOffset.TryParse(value, CultureInfo.InvariantCulture, DateTimeStyles.None, out dto);
@@ -147,10 +179,17 @@ public sealed class AviasalesRoute
     private static readonly Regex LegPattern = new(@"\G(\d{10})(\d{10})(\d{6})((?:[A-Z]{3}){2,})", RegexOptions.Compiled);
     private static readonly AviasalesRoute Empty = new([]);
 
-    private AviasalesRoute(IReadOnlyList<IReadOnlyList<string>> legs) => Legs = legs;
+    private AviasalesRoute(IReadOnlyList<IReadOnlyList<string>> legs, string? carrier = null)
+    {
+        Legs = legs;
+        Carrier = carrier;
+    }
 
     /// <summary>Airport codes of each direction, origin and destination included.</summary>
     public IReadOnlyList<IReadOnlyList<string>> Legs { get; }
+
+    /// <summary>The airline code that prefixes the parameter (e.g. U2 for an easyJet itinerary), when it looks like one.</summary>
+    public string? Carrier { get; }
 
     public static AviasalesRoute Parse(string? link)
     {
@@ -172,7 +211,8 @@ public sealed class AviasalesRoute
             legs.Add(Enumerable.Range(0, codes.Length / 3).Select(i => codes.Substring(i * 3, 3)).ToList());
             position += match.Length;
         }
-        return new AviasalesRoute(legs);
+        var carrier = value[..2];
+        return new AviasalesRoute(legs, carrier.All(char.IsAsciiLetterOrDigit) && carrier.Any(char.IsAsciiLetterUpper) ? carrier : null);
     }
 
     /// <summary>Connection airports of one direction, or null when the route does not match the ticket.</summary>
@@ -222,7 +262,8 @@ public sealed partial class TravelpayoutsFlightProvider(
             var lastDeparture = request.LatestReturn.AddDays(-(request.DurationDays - 1));
             var months = new SortedSet<(string Departure, string Return)>();
             for (var d = request.EarliestDeparture; d <= lastDeparture; d = d.AddDays(1))
-                months.Add((Month(d), Month(d.AddDays(request.DurationDays - 1))));
+            for (var days = request.DurationDays; days <= request.LongestDays && d.AddDays(days - 1) <= request.LatestReturn; days++)
+                months.Add((Month(d), Month(d.AddDays(days - 1))));
 
             var offers = new List<FlightOffer>();
             ProviderResult<TravelpayoutsPricesResponse>? failure = null;
@@ -237,17 +278,12 @@ public sealed partial class TravelpayoutsFlightProvider(
                     continue;
                 }
                 offers.AddRange(_mapper.MapAll(result.Data!, request.Adults, request.Currency, now).Where(o =>
-                {
-                    var departure = DateOnly.FromDateTime(o.Outbound.DepartureLocal);
-                    return departure >= request.EarliestDeparture && departure <= lastDeparture &&
-                           DateOnly.FromDateTime(o.Inbound.DepartureLocal) == departure.AddDays(request.DurationDays - 1);
-                }));
+                    request.Fits(DateOnly.FromDateTime(o.Outbound.DepartureLocal), DateOnly.FromDateTime(o.Inbound.DepartureLocal))));
             }
 
             if (offers.Count == 0 && failure is not null)
                 return ProviderResult<IReadOnlyList<FlightOffer>>.Failure(Name, failure.Error, failure.ErrorMessage ?? "");
-            return ProviderResult<IReadOnlyList<FlightOffer>>.Success(Name,
-                offers.DistinctBy(o => o.Signature).OrderBy(o => o.TotalPrice).Take(Math.Max(1, request.MaxResults)).ToList());
+            return ProviderResult<IReadOnlyList<FlightOffer>>.Success(Name, ExactFirst(offers.DistinctBy(o => o.Signature), request));
         }, cancellationToken);
 
     /// <summary>
@@ -285,6 +321,14 @@ public sealed partial class TravelpayoutsFlightProvider(
             ? ProviderResult<TravelpayoutsPricesResponse>.Failure(Name, ProviderErrorKind.InvalidResponse, "Travelpayouts returned an unsuccessful response.")
             : ProviderResult<TravelpayoutsPricesResponse>.Success(Name, body);
     }
+
+    /// <summary>Offers for exactly the dates asked (the whole window) first, then the cheapest of the rest, up to MaxResults.</summary>
+    private static List<FlightOffer> ExactFirst(IEnumerable<FlightOffer> offers, FlightWindowRequest request) =>
+        offers
+            .OrderBy(o => request.IsExact(DateOnly.FromDateTime(o.Outbound.DepartureLocal), DateOnly.FromDateTime(o.Inbound.DepartureLocal)) ? 0 : 1)
+            .ThenBy(o => o.TotalPrice)
+            .Take(Math.Max(1, request.MaxResults))
+            .ToList();
 
     private static string Month(DateOnly date) => date.ToString("yyyy-MM", CultureInfo.InvariantCulture);
 }

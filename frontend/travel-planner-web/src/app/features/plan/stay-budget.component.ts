@@ -3,9 +3,9 @@ import { TranslatePipe } from '../../core/i18n/translate.pipe';
 import { IconComponent } from '../../shared/icon.component';
 import { MoneyPipe } from '../../shared/pipes';
 
-/** The nightly rate a stay budget allows: the whole-stay amount spread over the nights and rooms. */
-export function nightlyAllowance(budget: number, perNight: boolean, nights: number, rooms: number): number {
-  return perNight ? budget : budget / Math.max(1, nights) / Math.max(1, rooms);
+/** The nightly rate a stay budget allows: the whole-stay amount spread over the nights (a nightly rate already covers all rooms). */
+export function nightlyAllowance(budget: number, perNight: boolean, nights: number, _rooms = 1): number {
+  return perNight ? budget : budget / Math.max(1, nights);
 }
 
 /**

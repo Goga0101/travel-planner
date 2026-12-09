@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Text.Json;
 using MediatR;
 using TravelPlanner.Application.Common;
 using TravelPlanner.Application.Dtos;
@@ -79,9 +78,11 @@ public sealed class GetNearbyPlacesHandler(
         var plan = await TripPlanLoader.LoadAsync(db, request.Id, tracking: false, cancellationToken)
                    ?? throw new NotFoundException("resource.tripPlan", request.Id);
         var destination = plan.Destination!;
-        var airport = ArrivalAirport(plan);
+        var airport = (await PlanAirports.ResolveAsync(db, plan, cancellationToken)).Arrival;
+        // The flight may land at an airport the destination does not list (SAW for Istanbul): look around that one too.
+        var searchAirports = destination.Airports.Concat(airport is null ? [] : [airport]).DistinctBy(a => a.IataCode);
         var snapshot = await source.FindAsync(new NearbyQuery(destination.Code, destination.Latitude, destination.Longitude,
-            destination.Airports.Select(a => new NearbyAirportPoint(a.IataCode, a.Latitude, a.Longitude)).ToList()), cancellationToken);
+            searchAirports.Select(a => new NearbyAirportPoint(a.IataCode, a.Latitude, a.Longitude)).ToList()), cancellationToken);
         var nearAirport = snapshot?.Airports.FirstOrDefault(a => string.Equals(a.Iata, airport?.IataCode, StringComparison.OrdinalIgnoreCase));
         var rooms = Math.Max(1, (plan.Travelers + 1) / 2);
         var lang = T.CurrentLanguage;
@@ -123,28 +124,6 @@ public sealed class GetNearbyPlacesHandler(
             airport is null ? null : linkPolicy.Sanitize(NearbyLinks.TransitDirections(airport.Latitude, airport.Longitude, destination.Latitude, destination.Longitude)),
             airport is null ? null : linkPolicy.Sanitize(NearbyLinks.Uber(airport.Latitude, airport.Longitude, airport.IataCode, destination.Latitude, destination.Longitude, centreName)),
             linkPolicy.Sanitize(bookingLinks.Build(destination.City, destination.Country, plan.DepartureDate, plan.ReturnDate, plan.Travelers, rooms)?.Url));
-    }
-
-    /// <summary>The airport the outbound flight lands at, falling back to the destination's first airport.</summary>
-    internal static Airport? ArrivalAirport(TripPlan plan)
-    {
-        var airports = plan.Destination!.Airports;
-        var flight = plan.Items.FirstOrDefault(i => i.Type == PlanItemType.Flight);
-        if (flight is not null)
-        {
-            try
-            {
-                var details = JsonSerializer.Deserialize<FlightItemDetails>(flight.DetailsJson, AppJson.Options);
-                var iata = details?.Outbound.ArrivalAirport;
-                var match = airports.FirstOrDefault(a => string.Equals(a.IataCode, iata, StringComparison.OrdinalIgnoreCase));
-                if (match is not null) return match;
-            }
-            catch (JsonException)
-            {
-                // Fall through to the default airport.
-            }
-        }
-        return airports.OrderBy(a => a.IataCode).FirstOrDefault();
     }
 }
 

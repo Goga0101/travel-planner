@@ -105,8 +105,12 @@ app.UseSerilogRequestLogging();
 
 if (app.Environment.IsDevelopment() || app.Configuration.GetValue<bool>("Swagger:Enabled"))
 {
-    app.UseSwagger();
-    app.UseSwaggerUI(o => o.SwaggerEndpoint("/swagger/v1/swagger.json", "Travel Planner API v1"));
+    // The development API is published through the Cloudflare tunnel: serve Swagger only to direct local requests.
+    app.UseWhen(ClientAddress.IsDirectLocal, swagger =>
+    {
+        swagger.UseSwagger();
+        swagger.UseSwaggerUI(o => o.SwaggerEndpoint("/swagger/v1/swagger.json", "Travel Planner API v1"));
+    });
 }
 
 if (app.Configuration.GetValue<bool>("UseHttpsRedirection")) app.UseHttpsRedirection();
@@ -138,7 +142,8 @@ foreach (var s in status.Statuses)
 
 app.Run();
 
-static string ClientKey(HttpContext ctx) => ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+// Behind the Cloudflare tunnel every connection is from loopback; the visitor address comes from CF-Connecting-IP.
+static string ClientKey(HttpContext ctx) => ClientAddress.Key(ctx);
 
 static async Task InitializeDatabaseAsync(WebApplication app)
 {

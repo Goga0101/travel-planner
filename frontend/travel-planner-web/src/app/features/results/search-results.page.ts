@@ -9,7 +9,6 @@ import { TranslationKey } from '../../core/i18n/en';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { TranslatePipe } from '../../core/i18n/translate.pipe';
 import { PlanSort, TripPlanSummaryDto, TripSearchDto } from '../../core/models';
-import { VerificationLegendComponent } from '../../shared/badges';
 import { ErrorBannerComponent } from '../../shared/error-banner.component';
 import { IconComponent } from '../../shared/icon.component';
 import { LocalDatePipe, MoneyPipe } from '../../shared/pipes';
@@ -21,7 +20,7 @@ const POLL_MS = 1500;
 @Component({
   selector: 'app-search-results-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [LocalDatePipe, FormsModule, RouterLink, MoneyPipe, TranslatePipe, PlanCardComponent, ErrorBannerComponent, VerificationLegendComponent, IconComponent, FoundFlightsComponent],
+  imports: [LocalDatePipe, FormsModule, RouterLink, MoneyPipe, TranslatePipe, PlanCardComponent, ErrorBannerComponent, IconComponent, FoundFlightsComponent],
   templateUrl: './search-results.page.html',
 })
 export class SearchResultsPage {
@@ -44,6 +43,18 @@ export class SearchResultsPage {
   protected readonly maxTotal = signal<number | null>(null);
   protected readonly hideIncomplete = signal(false);
   protected readonly destinationFilter = signal('');
+  /** Most changes allowed in either direction; null = any. */
+  protected readonly maxStops = signal<number | null>(null);
+
+  protected readonly stopOptions: { value: number | null; label: TranslationKey }[] = [
+    { value: null, label: 'common.all' },
+    { value: 0, label: 'search.directOnly' },
+    { value: 1, label: 'search.upToStops' },
+    { value: 2, label: 'search.upToStops' },
+  ];
+
+  /** "Only complete" would empty the list when no plan is complete (live hotel prices are estimates), so it is offered only when it filters. */
+  protected readonly hasCompletePlans = computed(() => this.plans().some((p) => p.budgetFit === 'WithinBudget'));
 
   protected readonly sortOptions: { value: PlanSort; label: TranslationKey }[] = [
     { value: 'Rank', label: 'sort.Rank' },
@@ -60,11 +71,14 @@ export class SearchResultsPage {
   protected readonly visiblePlans = computed(() => {
     const max = this.maxTotal();
     const dest = this.destinationFilter();
+    const stops = this.maxStops();
+    const onlyComplete = this.hideIncomplete() && this.hasCompletePlans();
     return this.plans().filter(
       (p) =>
         (max === null || p.totalEstimatedCost <= max) &&
-        (!this.hideIncomplete() || p.budgetFit === 'WithinBudget') &&
-        (!dest || p.destination.id === dest),
+        (!onlyComplete || p.budgetFit === 'WithinBudget') &&
+        (!dest || p.destination.id === dest) &&
+        (stops === null || Math.max(p.flight?.outbound?.stops ?? 0, p.flight?.inbound?.stops ?? 0) <= stops),
     );
   });
 

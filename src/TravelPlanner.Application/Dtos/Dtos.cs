@@ -70,8 +70,9 @@ public sealed record CreateTripSearchResponse(Guid Id, TripSearchStatus Status, 
 /// <summary>A connection airport with its city in the request language (the code itself when unknown).</summary>
 public sealed record ViaStopDto(string Iata, string City, string? CountryCode);
 
+/// <param name="AirportChange">True when the traveller lands at one airport and leaves from another on the way (e.g. Bergamo → Malpensa).</param>
 public sealed record FlightLegSummaryDto(string From, string To, DateTime DepartureLocal, DateTime? ArrivalLocal, int? DurationMinutes, int Stops,
-    IReadOnlyList<string> Carriers, string? FromCity, string? ToCity, IReadOnlyList<ViaStopDto> Via);
+    IReadOnlyList<string> Carriers, string? FromCity, string? ToCity, IReadOnlyList<ViaStopDto> Via, bool AirportChange = false);
 
 /// <summary>One flight found by a search (all destinations and dates, not only the ones in plans).</summary>
 public sealed record FoundFlightDto(

@@ -29,7 +29,9 @@ public enum PlanItemType
     Transfer = 2,
     Fee = 3,
     DailyExpenseEstimate = 4,
-    Contingency = 5
+    Contingency = 5,
+    /// <summary>Estimated fee for checked bags when the fare does not say a bag is included.</summary>
+    BaggageEstimate = 6
 }
 
 public enum TransferDirection

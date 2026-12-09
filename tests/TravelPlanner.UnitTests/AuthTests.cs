@@ -47,7 +47,7 @@ public class AuthTests
     }
 
     [Fact]
-    public async Task Signing_In_Again_Reuses_The_Account_And_Facebook_With_The_Same_Email_Is_Linked()
+    public async Task Signing_In_Again_Reuses_The_Account_But_Facebook_With_The_Same_Email_Is_Not_Linked()
     {
         await using var db = Db();
         var google = new FakeVerifier(AuthProviders.Google, new("Google", "g-1", "Nino", "nino@example.com", true, null));
@@ -59,10 +59,29 @@ public class AuthTests
         var viaFacebook = await handler.Handle(new ExternalLoginCommand("Facebook", "good"), CancellationToken.None);
 
         Assert.Equal(first.User.Id, again.User.Id);
-        Assert.Equal(first.User.Id, viaFacebook.User.Id);
-        Assert.Equal(["Facebook", "Google"], viaFacebook.User.Providers);
-        Assert.Equal("https://fb-pic", viaFacebook.User.PictureUrl);
-        Assert.Single(db.Users);
+        // Facebook e-mails are not trusted for linking (even when the verifier would say so): a separate account.
+        Assert.NotEqual(first.User.Id, viaFacebook.User.Id);
+        Assert.Equal(["Google"], again.User.Providers);
+        Assert.Equal(2, db.Users.Count());
+    }
+
+    [Fact]
+    public async Task Google_Does_Not_Join_An_Account_That_Only_Facebook_Vouched_For()
+    {
+        await using var db = Db();
+        // An account created through Facebook before Facebook e-mails stopped counting as verified.
+        var legacy = new User("Attacker", "nino@example.com", null, DateTime.UtcNow);
+        var login = new UserLogin(legacy.Id, AuthProviders.Facebook, "fb-evil", DateTime.UtcNow);
+        legacy.Logins.Add(login);
+        db.Users.Add(legacy);
+        db.UserLogins.Add(login);
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        var google = new FakeVerifier(AuthProviders.Google, new("Google", "g-1", "Nino", "nino@example.com", true, null));
+
+        var result = await Handler(db, google).Handle(new ExternalLoginCommand("Google", "good"), CancellationToken.None);
+
+        Assert.NotEqual(legacy.Id, result.User.Id);
+        Assert.Equal(["Google"], result.User.Providers);
     }
 
     [Fact]

@@ -50,6 +50,20 @@ public static class PlanScorer
                 ["budgetRemaining"] = Round(remaining * weights.BudgetRemaining * 100)
             };
             var score = breakdown.Values.Sum();
+
+            // Penalty points for hours beyond LongLegHours in either direction (more past VeryLongLegHours) and for every change
+            // of airport. They scale the score by 100 / (100 + points), so it stays in [0, 100] and long-haul plans keep their
+            // order among themselves: 33 points (one 20-hour leg) cut a score by a quarter, 66 (both ways) by 40 %.
+            var longLegs = LongLegPenalty(input.Flight.Outbound, weights) + LongLegPenalty(input.Flight.Inbound, weights);
+            var airportChanges = ((input.Flight.Outbound.AirportChange ? 1 : 0) + (input.Flight.Inbound.AirportChange ? 1 : 0)) * weights.AirportChangePenalty;
+            if (longLegs + airportChanges > 0)
+            {
+                var penalized = score * 100m / (100m + longLegs + airportChanges);
+                var airportPart = Round((penalized - score) * airportChanges / (longLegs + airportChanges));
+                if (airportChanges > 0) breakdown["airportChangePenalty"] = airportPart;
+                if (longLegs > 0) breakdown["longFlightPenalty"] = Round(penalized - score) - airportPart;
+                score = penalized;
+            }
             if (input.IsIncomplete)
             {
                 var penalized = score * weights.IncompletePenalty;
@@ -59,6 +73,15 @@ public static class PlanScorer
             results.Add(new ScoreResult(Round(score), breakdown));
         }
         return results;
+    }
+
+    /// <summary>Score points lost by one direction for its hours beyond the long-leg thresholds (0 when unknown or short).</summary>
+    private static decimal LongLegPenalty(FlightItinerary leg, RankingWeights weights)
+    {
+        if (leg.Duration is not { } duration) return 0m;
+        var hours = (decimal)duration.TotalHours;
+        return Math.Max(0m, hours - weights.LongLegHours) * weights.LongLegPenaltyPerHour +
+               Math.Max(0m, hours - weights.VeryLongLegHours) * weights.VeryLongLegPenaltyPerHour;
     }
 
     /// <summary>Hours in the air plus a 2-hour equivalent per stop. Null when durations are unknown.</summary>

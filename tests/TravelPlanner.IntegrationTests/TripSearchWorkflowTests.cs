@@ -49,12 +49,13 @@ public sealed class TripSearchWorkflowTests(PostgresFixture fixture) : ApiTestBa
 
         var plans = await client.GetFromJsonAsync<JsonElement>($"/api/v1/trip-searches/{searchId}/plans", Ct);
         var items = plans.GetProperty("items").EnumerateArray().ToList();
-        Assert.InRange(items.Count, 1, 5);
+        Assert.InRange(items.Count, 1, 40); // PlanningOptions.MaxPlans
         Assert.Equal(Enumerable.Range(1, items.Count), items.Select(p => p.GetProperty("rank").GetInt32()));
+        // Trips last DurationDays (5) to DurationDays + 2; the 11-day window itself is longer, so it is not pinned first.
         Assert.All(items, p =>
         {
             Assert.True(p.GetProperty("isDemo").GetBoolean());
-            Assert.Equal(4, p.GetProperty("nights").GetInt32());
+            Assert.InRange(p.GetProperty("nights").GetInt32(), 4, 6);
             Assert.Contains(p.GetProperty("budgetFit").GetString(), new[] { "WithinBudget", "WithinBudgetIncomplete" });
             Assert.True(p.GetProperty("totalEstimatedCost").GetDecimal() <= 1000m);
             Assert.Equal(1000m - p.GetProperty("totalEstimatedCost").GetDecimal(), p.GetProperty("remainingBudget").GetDecimal());
@@ -111,7 +112,7 @@ public sealed class TripSearchWorkflowTests(PostgresFixture fixture) : ApiTestBa
         Assert.All(plans, p =>
         {
             Assert.Equal(pragueId, p.DestinationId);
-            Assert.Equal(4, p.Nights);
+            Assert.InRange(p.Nights, 4, 6);
             Assert.All(p.Items, i =>
             {
                 Assert.Equal(TimeSpan.Zero, i.RetrievedAtUtc.Offset);

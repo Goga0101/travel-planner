@@ -43,8 +43,9 @@ public sealed class FacebookIdentityVerifier(HttpClient http, IOptions<AuthOptio
             cancellationToken);
         if (me is null || me.Id != data.UserId) return null;
 
-        // Facebook only returns an email the person has confirmed with Facebook.
-        return new ExternalIdentity(Provider, me.Id, me.Name ?? "Facebook user", me.Email, me.Email is not null,
+        // Not treated as verified: Facebook accounts can carry an address that was never confirmed (or was confirmed long ago
+        // and has since changed hands), so linking accounts by it would let someone take over another person's account.
+        return new ExternalIdentity(Provider, me.Id, me.Name ?? "Facebook user", me.Email, EmailVerified: false,
             me.Picture?.Data is { IsSilhouette: false, Url: { } url } ? url : null);
     }
 

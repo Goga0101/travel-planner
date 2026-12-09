@@ -73,7 +73,7 @@ public sealed class GetHotelPricesHandler(
             if (result.Hotels.Count == 0) return null;
         }
 
-        var airport = GetNearbyPlacesHandler.ArrivalAirport(plan);
+        var airport = (await PlanAirports.ResolveAsync(db, plan, cancellationToken)).Arrival;
         var hotels = result.Hotels
             .Select(h =>
             {

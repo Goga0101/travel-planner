@@ -51,4 +51,6 @@ public static class AuthProviders
     public const string Google = "Google";
     public const string Facebook = "Facebook";
     public static readonly string[] All = [Google, Facebook];
+    /// <summary>Providers whose e-mail address is trusted as verified, so accounts may be linked by it (Google's email_verified).</summary>
+    public static readonly string[] EmailVerifying = [Google];
 }

@@ -27,6 +27,9 @@ public interface IWorldPlaces
     /// </summary>
     IReadOnlyList<WorldCity> SearchCitiesLike(string latin, int max);
 
+    /// <summary>Cities of a country (ISO 3166 alpha-2), those with the most airports first.</summary>
+    IReadOnlyList<WorldCity> CitiesInCountry(string countryCode, int max);
+
     /// <summary>Cities within <paramref name="maxKm"/> of a point, nearest first, with their distance.</summary>
     IReadOnlyList<(WorldCity City, double Km)> CitiesNear(double latitude, double longitude, double maxKm, int max);
 }

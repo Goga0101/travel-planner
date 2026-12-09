@@ -1,9 +1,9 @@
 import { bookingWithMaxNightly, nightlyAllowance } from './stay-budget.component';
 
 describe('stay budget', () => {
-  it('spreads a whole-stay amount over the nights and rooms', () => {
+  it('spreads a whole-stay amount over the nights; a nightly rate already covers every room', () => {
     expect(nightlyAllowance(200, false, 4, 1)).toBe(50);
-    expect(nightlyAllowance(200, false, 4, 2)).toBe(25);
+    expect(nightlyAllowance(200, false, 4, 2)).toBe(50);
     expect(nightlyAllowance(80, true, 4, 1)).toBe(80);
   });
 

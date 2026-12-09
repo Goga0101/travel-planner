@@ -15,6 +15,8 @@ import {
   DestinationSummaryDto,
   FlightCalendarDto,
   FlightOptionsDto,
+  FlightAlternativeDto,
+  FlightAlternativesDto,
   FoundFlightDto,
   HotelPricesDto, HotelReviewsDto,
   NearbyPlacesDto,
@@ -112,6 +114,20 @@ export class ApiService {
 
   getTripPlan(id: string): Observable<TripPlanDetailDto> {
     return this.http.get<TripPlanDetailDto>(`${BASE}/trip-plans/${encodeURIComponent(id)}`);
+  }
+
+  /** Cheaper or quicker flights a day earlier or later at either end than the plan's. */
+  getFlightAlternatives(planId: string): Observable<FlightAlternativesDto> {
+    return this.http.get<FlightAlternativesDto>(`${BASE}/trip-plans/${encodeURIComponent(planId)}/flight-alternatives`);
+  }
+
+  /** Chooses an alternative flight: returns the id of the new plan with that flight and its dates. */
+  switchPlanFlight(planId: string, alt: FlightAlternativeDto): Observable<{ planId: string }> {
+    return this.http.post<{ planId: string }>(`${BASE}/trip-plans/${encodeURIComponent(planId)}/switch-flight`, {
+      departureDate: alt.departureDate,
+      returnDate: alt.returnDate,
+      signature: alt.signature,
+    });
   }
 
   refreshPrices(id: string): Observable<TripPlanDetailDto> {

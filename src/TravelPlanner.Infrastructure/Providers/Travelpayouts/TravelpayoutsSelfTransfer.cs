@@ -8,7 +8,10 @@ using TravelPlanner.Domain.Enums;
 
 namespace TravelPlanner.Infrastructure.Providers.Travelpayouts;
 
-/// <summary>A cached one-way fare. Times keep the departure airport's offset; Arrival is departure + flight time.</summary>
+/// <summary>
+/// A cached one-way fare. Times keep the departure airport's offset; Arrival is departure + flight time. Carriers are the
+/// airlines of this ticket (its own airline field plus the one its route link names); FoundAtUtc is when it was found.
+/// </summary>
 public sealed record OneWayFare(
     string From,
     string To,
@@ -21,7 +24,13 @@ public sealed record OneWayFare(
     decimal Price,
     string? Link,
     IReadOnlyList<string> Via,
-    string Signature);
+    string Signature,
+    IReadOnlyList<string>? Carriers = null,
+    DateTimeOffset? FoundAtUtc = null)
+{
+    public IReadOnlyList<string> AllCarriers =>
+        Carriers is { Count: > 0 } ? Carriers : string.IsNullOrWhiteSpace(Airline) ? [] : [Airline];
+}
 
 /// <summary>
 /// Self-transfer search: low-cost fares are often cheapest as separate one-way tickets, directly or with a change in a
@@ -50,7 +59,7 @@ public sealed partial class TravelpayoutsFlightProvider
             var lastDeparture = request.LatestReturn.AddDays(-(request.DurationDays - 1));
             var departureDays = Days(request.EarliestDeparture, lastDeparture);
             if (departureDays.Count == 0) return ProviderResult<IReadOnlyList<FlightOffer>>.Success(Name, []);
-            var returnDays = departureDays.Select(d => d.AddDays(request.DurationDays - 1)).ToList();
+            var returnDays = Days(request.EarliestDeparture.AddDays(request.DurationDays - 1), request.LatestReturn);
             var origin = request.OriginIata;
             var destination = request.DestinationIata;
             var direct = request.MaxStops is <= 1 ? 0 : (int?)null; // with at most one change, each ticket must be non-stop
@@ -74,21 +83,24 @@ public sealed partial class TravelpayoutsFlightProvider
                 fares[(r.From, r.To)] = list;
             }));
 
-            // 3. Cheapest ways to make each direction on each day, then the cheapest combinations per departure day.
+            // 3. Cheapest ways to make each direction on each day, then every departure/return pair of an allowed length.
             IReadOnlyList<OneWayFare> Fares(string from, string to) => fares.TryGetValue((from, to), out var f) ? f : [];
+            var outboundByDay = departureDays.ToDictionary(d => d,
+                d => Options(d, Fares(origin, destination), outboundHubs.Select(h => (Fares(origin, h), Fares(h, destination)))));
+            var backByDay = returnDays.ToDictionary(d => d,
+                d => Options(d, Fares(destination, origin), returnHubs.Select(h => (Fares(destination, h), Fares(h, origin)))));
             var offers = new List<FlightOffer>();
             var now = timeProvider.GetUtcNow();
-            for (var i = 0; i < departureDays.Count; i++)
+            foreach (var (day, outbound) in outboundByDay)
+            foreach (var (returnDay, back) in backByDay)
             {
-                var outbound = Options(departureDays[i], Fares(origin, destination), outboundHubs.Select(h => (Fares(origin, h), Fares(h, destination))));
-                var back = Options(returnDays[i], Fares(destination, origin), returnHubs.Select(h => (Fares(destination, h), Fares(h, origin))));
+                if (!request.Fits(day, returnDay)) continue;
                 foreach (var o in outbound)
                 foreach (var b in back)
                     offers.Add(ToOffer(o, b, request, now));
             }
 
-            return ProviderResult<IReadOnlyList<FlightOffer>>.Success(Name,
-                offers.DistinctBy(o => o.Signature).OrderBy(o => o.TotalPrice).Take(Math.Max(1, request.MaxResults)).ToList());
+            return ProviderResult<IReadOnlyList<FlightOffer>>.Success(Name, ExactFirst(offers.DistinctBy(o => o.Signature), request));
         }, cancellationToken);
 
     /// <summary>Up to MaxHubs cities that are cheap both to reach from <paramref name="from"/> and to leave for <paramref name="to"/>.</summary>
@@ -127,7 +139,8 @@ public sealed partial class TravelpayoutsFlightProvider
         {
             var result = await FetchAsync(origin, destination, month, null, maxStops, currency, MaxTicketsPerCall, cancellationToken);
             if (!result.Succeeded) return [];
-            IReadOnlyList<OneWayFare> fares = result.Data!.Data.Select(ToFare).Where(f => f is not null).Select(f => f!).ToList();
+            var now = timeProvider.GetUtcNow();
+            IReadOnlyList<OneWayFare> fares = result.Data!.Data.Select(t => ToFare(t, now)).Where(f => f is not null).Select(f => f!).ToList();
             cache.Set(key, fares, FareCacheTtl);
             return fares;
         }
@@ -137,7 +150,7 @@ public sealed partial class TravelpayoutsFlightProvider
         }
     }
 
-    private static OneWayFare? ToFare(TravelpayoutsTicket t)
+    public static OneWayFare? ToFare(TravelpayoutsTicket t, DateTimeOffset now)
     {
         if (t.Price <= 0 || !DateTimeOffset.TryParse(t.DepartureAt, CultureInfo.InvariantCulture, DateTimeStyles.None, out var departure)) return null;
         var from = t.OriginAirport ?? t.Origin;
@@ -150,9 +163,12 @@ public sealed partial class TravelpayoutsFlightProvider
             _ => ""
         };
         var minutes = t.DurationTo is > 0 ? t.DurationTo : null;
+        var route = AviasalesRoute.Parse(t.Link);
+        var via = route.Via(0, from, to, t.Transfers);
+        IReadOnlyList<string> carriers = new[] { t.Airline, route.Carrier }.Where(c => !string.IsNullOrWhiteSpace(c)).Select(c => c!).Distinct().ToList();
         return new OneWayFare(from, to, t.Origin ?? from, t.Destination ?? to, departure, minutes is null ? null : departure.AddMinutes(minutes.Value),
-            t.Transfers, t.Airline, t.Price, t.Link, AviasalesRoute.Parse(t.Link).Via(0, from, to, t.Transfers) ?? [],
-            $"{t.Airline}{flightNumber}|{t.DepartureAt}");
+            TravelpayoutsFlightOfferMapper.Stops(t.Transfers, via), t.Airline, t.Price, t.Link, via ?? [],
+            $"{t.Airline}{flightNumber}|{t.DepartureAt}", carriers, TravelpayoutsFlightOfferMapper.FoundAt(t.FoundAt, t.Link, now));
     }
 
     /// <summary>Cheapest ways (one ticket, or two through a hub) to travel on a day, cheapest first.</summary>
@@ -202,7 +218,8 @@ public sealed partial class TravelpayoutsFlightProvider
             BookingUrl = _mapper.BuildLink(outbound0.Link),
             SourceNote = selfTransfer ? T.Get("flight.selfTransfer", string.Join(", ", hubs)) + " " + T.Get("note.selfTransfer") : T.Get("note.selfTransfer"),
             Verification = VerificationStatus.Cached,
-            RetrievedAtUtc = now,
+            // As old as its oldest fare: cached fares can be days old.
+            RetrievedAtUtc = outbound.Concat(back).Select(f => f.FoundAtUtc ?? now).Append(now).Min(),
             Tickets = tickets
         };
     }
@@ -227,9 +244,11 @@ public sealed partial class TravelpayoutsFlightProvider
             }
         }
         var arrival = last.Arrival?.ToOffset(endOffset);
+        // Carriers per ticket of this direction, so a return on other airlines does not show the outbound's.
+        var carriers = fares.SelectMany(f => f.AllCarriers).Distinct().ToList();
         return new FlightItinerary(first.From, last.To, first.Departure.DateTime, arrival?.DateTime,
             last.Arrival is { } end ? end - first.Departure : null,
-            fares.Sum(f => f.Transfers) + fares.Count - 1, [], via);
+            fares.Sum(f => f.Transfers) + fares.Count - 1, [], via, carriers.Count > 0 ? carriers : null);
     }
 
     private static List<DateOnly> Days(DateOnly from, DateOnly to)

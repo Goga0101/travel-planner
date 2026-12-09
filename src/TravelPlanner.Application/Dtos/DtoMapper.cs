@@ -47,19 +47,21 @@ public static class DtoMapper
         var flightItem = items.FirstOrDefault(i => i.Type == PlanItemType.Flight);
         var accItem = items.FirstOrDefault(i => i.Type == PlanItemType.Accommodation);
         var transferItem = items.FirstOrDefault(i => i.Type == PlanItemType.Transfer && i.Direction == TransferDirection.AirportToAccommodation);
+        // Texts stored in the search's language, re-rendered when the plan is read in the other one.
+        var texts = new StoredPlanTexts(p, airports);
 
         return new TripPlanSummaryDto(
             p.Id, p.TripSearchId, p.Rank, p.Score, ParseBreakdown(p.ScoreBreakdownJson), p.Destination!.ToRef(),
             p.DepartureDate, p.ReturnDate, p.Nights, p.Travelers, p.Currency, p.BudgetAmount, p.TotalEstimatedCost, p.RemainingBudget,
-            p.BudgetFit, p.MissingCostCategories, p.Warnings, p.IsDemo,
+            p.BudgetFit, p.MissingCostCategories, texts.Active ? p.Warnings.Select(texts.Phrase).ToList() : p.Warnings, p.IsDemo,
             items.Any(i => i.IsExpired(nowUtc)),
             items.Where(i => i.ExpiresAtUtc.HasValue).Select(i => i.ExpiresAtUtc).Min(),
             p.PricesRefreshedAtUtc,
             flightItem is null ? null : FlightSummary(flightItem, p.Currency, airports ?? AirportLookup.Empty),
-            accItem is null ? null : AccommodationSummary(accItem, p.Currency),
-            transferItem is null ? null : TransferSummary(transferItem, p.Currency),
+            accItem is null ? null : AccommodationSummary(accItem, p.Currency, texts),
+            transferItem is null ? null : TransferSummary(transferItem, p.Currency, texts),
             items.Where(i => i.Type is PlanItemType.Flight or PlanItemType.Accommodation or PlanItemType.Transfer)
-                .Select(i => new SourceVerificationDto(i.Type, i.Direction, ProviderLabel(i.ProviderName), i.Verification, i.RetrievedAtUtc, i.ExpiresAtUtc, i.IsExpired(nowUtc)))
+                .Select(i => new SourceVerificationDto(i.Type, i.Direction, ProviderLabel(texts.Item(i).Provider), i.Verification, i.RetrievedAtUtc, i.ExpiresAtUtc, i.IsExpired(nowUtc)))
                 .ToList());
     }
 
@@ -71,14 +73,16 @@ public static class DtoMapper
             .Select(g => new CostBreakdownLineDto(g.Key, g.Sum(i => i.ConvertedPrice!.Value)))
             .ToList();
 
+        var texts = new StoredPlanTexts(p, airports);
         return new TripPlanDetailDto(
             p.ToSummary(nowUtc, airports),
             p.Destination!.ToDetail(linkPolicy),
             breakdown,
-            items.Select(i => new PlanItemDto(i.Id, i.Type, i.Direction, i.Category, i.Title, i.Summary, ProviderLabel(i.ProviderName), i.Price, i.Currency,
-                i.ConvertedPrice, i.ExchangeRate, i.ExchangeRateSource, i.ExchangeRateAsOfUtc, i.IncludedInTotal, i.IsRequired,
-                linkPolicy.Sanitize(i.BookingUrl), i.RetrievedAtUtc, i.ExpiresAtUtc, i.IsExpired(nowUtc), i.Verification,
-                AppJson.ParseElement(i.DetailsJson))).ToList());
+            items.Select(i => (Item: i, Texts: texts.Item(i))).Select(x => new PlanItemDto(x.Item.Id, x.Item.Type, x.Item.Direction, x.Item.Category,
+                x.Texts.Title, x.Texts.Summary, ProviderLabel(x.Texts.Provider), x.Item.Price, x.Item.Currency,
+                x.Item.ConvertedPrice, x.Item.ExchangeRate, x.Item.ExchangeRateSource, x.Item.ExchangeRateAsOfUtc, x.Item.IncludedInTotal, x.Item.IsRequired,
+                linkPolicy.Sanitize(x.Item.BookingUrl), x.Item.RetrievedAtUtc, x.Item.ExpiresAtUtc, x.Item.IsExpired(nowUtc), x.Item.Verification,
+                AppJson.ParseElement(x.Texts.DetailsJson))).ToList());
     }
 
     private static FlightSummaryDto FlightSummary(TripPlanItem item, string planCurrency, AirportLookup airports)
@@ -87,34 +91,35 @@ public static class DtoMapper
         return new FlightSummaryDto(ProviderLabel(item.ProviderName), item.ConvertedPrice ?? item.Price, CurrencyOf(item, planCurrency),
             item.Verification, details is null ? null : Leg(details.Outbound, details.ValidatingCarrier, airports),
             details is null ? null : Leg(details.Inbound, details.ValidatingCarrier, airports),
-            details?.IncludedCheckedBags, item.BookingUrl is not null, details?.Tickets is { Count: > 0 } t && FlightTicket.IsSelfTransfer(t));
+            details?.IncludedCheckedBags, item.BookingUrl is not null,
+            details is not null && FlightOffer.IsRiskyConnection(details.Tickets, details.Outbound, details.Inbound));
     }
 
-    /// <summary>Carriers come from the segments; providers without segment data (Travelpayouts connections) fall back to the validating carrier.</summary>
-    public static FlightLegSummaryDto Leg(FlightItinerary it, string? validatingCarrier, AirportLookup airports)
-    {
-        IReadOnlyList<string> carriers = it.Segments.Count > 0
-            ? it.Segments.Select(s => s.CarrierCode).Distinct().ToList()
-            : string.IsNullOrWhiteSpace(validatingCarrier) ? [] : [validatingCarrier];
-        return new(it.DepartureAirport, it.ArrivalAirport, it.DepartureLocal, it.ArrivalLocal, it.Duration is { } d ? (int)d.TotalMinutes : null,
-            it.Stops, carriers, airports.CityOf(it.DepartureAirport), airports.CityOf(it.ArrivalAirport), it.ViaAirports.Select(airports.Stop).ToList());
-    }
+    /// <summary>
+    /// Carriers come from the segments, else from the direction's own ticket(s); only providers without either (older plans)
+    /// fall back to the validating carrier.
+    /// </summary>
+    public static FlightLegSummaryDto Leg(FlightItinerary it, string? validatingCarrier, AirportLookup airports) =>
+        new(it.DepartureAirport, it.ArrivalAirport, it.DepartureLocal, it.ArrivalLocal, it.Duration is { } d ? (int)d.TotalMinutes : null,
+            it.Stops, it.CarriersOr(validatingCarrier), airports.CityOf(it.DepartureAirport), airports.CityOf(it.ArrivalAirport),
+            it.ViaAirports.Select(airports.Stop).ToList(), it.AirportChange);
 
     public static FoundFlightDto ToDto(this FoundFlight f, Destination destination, AirportLookup airports) =>
         new(destination.ToRef(), f.DepartureDate, f.ReturnDate, f.Price, f.Currency, f.OriginalPrice, f.OriginalCurrency, f.WithinBudget,
             ProviderLabel(f.Provider), f.Verification, Leg(f.Outbound, f.Carrier, airports), Leg(f.Inbound, f.Carrier, airports), f.BookingUrl,
-            f.RetrievedAtUtc, f.Tickets is { Count: > 0 } t && FlightTicket.IsSelfTransfer(t), f.Tickets ?? []);
+            f.RetrievedAtUtc, FlightOffer.IsRiskyConnection(f.Tickets, f.Outbound, f.Inbound), f.Tickets ?? []);
 
-    private static AccommodationSummaryDto AccommodationSummary(TripPlanItem item, string planCurrency)
+    private static AccommodationSummaryDto AccommodationSummary(TripPlanItem item, string planCurrency, StoredPlanTexts texts)
     {
         var details = Deserialize<AccommodationItemDetails>(item.DetailsJson);
-        return new AccommodationSummaryDto(item.Title, ProviderLabel(item.ProviderName), item.ConvertedPrice ?? item.Price, CurrencyOf(item, planCurrency), details?.Stars,
+        var localized = texts.Item(item);
+        return new AccommodationSummaryDto(localized.Title, ProviderLabel(localized.Provider), item.ConvertedPrice ?? item.Price, CurrencyOf(item, planCurrency), details?.Stars,
             details?.ReviewScore, details?.Address, item.Verification, item.BookingUrl is not null, details?.CancellationPolicy);
     }
 
-    private static TransferSummaryDto TransferSummary(TripPlanItem item, string planCurrency)
+    private static TransferSummaryDto TransferSummary(TripPlanItem item, string planCurrency, StoredPlanTexts texts)
     {
-        var details = Deserialize<TransferItemDetails>(item.DetailsJson);
+        var details = Deserialize<TransferItemDetails>(texts.Item(item).DetailsJson);
         var selected = details?.Options.FirstOrDefault(o => o.Title == details.SelectedOptionTitle);
         var fastest = details?.Options.Where(o => o.Duration.HasValue && o.Mode != TransferMode.Information).MinBy(o => o.Duration);
         var duration = (selected ?? fastest)?.Duration;

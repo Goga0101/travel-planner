@@ -45,8 +45,6 @@ import { TranslatePipe } from './core/i18n/translate.pipe';
           <a [routerLink]="i18n.path('news')" routerLinkActive="active">{{ 'nav.news' | t }}</a>
           <a [routerLink]="i18n.path('lounges')" routerLinkActive="active">{{ 'nav.lounges' | t }}</a>
           <a [routerLink]="i18n.path('transit')" routerLinkActive="active" class="nav-live"><span class="live-pulse" aria-hidden="true"></span>{{ 'nav.transit' | t }}</a>
-          <a [routerLink]="i18n.path()" fragment="how">{{ 'nav.how' | t }}</a>
-          <a [routerLink]="i18n.path()" fragment="about">{{ 'nav.about' | t }}</a>
         </nav>
         <div class="topbar-end">
           <app-news-inbox />
@@ -92,7 +90,6 @@ import { TranslatePipe } from './core/i18n/translate.pipe';
             <li><a [routerLink]="i18n.path('news')">{{ 'nav.news' | t }}</a></li>
             <li><a [routerLink]="i18n.path('transit')">{{ 'nav.transit' | t }}</a></li>
             <li><a [routerLink]="i18n.path()" fragment="how">{{ 'nav.how' | t }}</a></li>
-            <li><a [routerLink]="i18n.path()" fragment="about">{{ 'nav.about' | t }}</a></li>
             <li><a [routerLink]="i18n.path('saved')">{{ 'saved.title' | t }}</a></li>
             <li><a [routerLink]="i18n.path('privacy')">{{ 'auth.privacyLink' | t }}</a></li>
           </ul>

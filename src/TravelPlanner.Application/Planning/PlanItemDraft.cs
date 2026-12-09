@@ -12,6 +12,7 @@ public static class CostCategories
     public const string Food = "Food (estimate)";
     public const string LocalTransport = "Local transport (estimate)";
     public const string Contingency = "Contingency";
+    public const string CheckedBaggage = "Checked baggage (estimate)";
 
     public static string For(PlanItemType type) => type switch
     {
@@ -20,6 +21,7 @@ public static class CostCategories
         PlanItemType.Transfer => AirportTransfers,
         PlanItemType.Fee => TaxesAndFees,
         PlanItemType.Contingency => Contingency,
+        PlanItemType.BaggageEstimate => CheckedBaggage,
         _ => "Other"
     };
 }

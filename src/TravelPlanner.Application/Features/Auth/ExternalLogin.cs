@@ -73,9 +73,12 @@ public sealed class ExternalLoginHandler(
             l => l.Provider == identity.Provider && l.ProviderUserId == identity.ProviderUserId, cancellationToken);
         User? user = login is null ? null : await db.Users.Include(u => u.Logins).FirstOrDefaultAsync(u => u.Id == login.UserId, cancellationToken);
 
-        // The same person on the other provider: link by an email both providers verified, so there is one account.
-        if (user is null && identity is { EmailVerified: true, Email: { Length: > 0 } email })
-            user = await db.Users.Include(u => u.Logins).FirstOrDefaultAsync(u => u.Email == email, cancellationToken);
+        // The same person on the other provider: link by an email both providers verified, so there is one account. Only
+        // providers that verify e-mail addresses (Google) take part, on both sides: an account that has only a Facebook
+        // login is never joined by e-mail, and a Facebook login never joins another account by e-mail.
+        if (user is null && identity is { EmailVerified: true, Email: { Length: > 0 } email } && AuthProviders.EmailVerifying.Contains(identity.Provider))
+            user = await db.Users.Include(u => u.Logins)
+                .FirstOrDefaultAsync(u => u.Email == email && u.Logins.Any(l => AuthProviders.EmailVerifying.Contains(l.Provider)), cancellationToken);
 
         if (user is null)
         {

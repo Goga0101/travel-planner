@@ -72,7 +72,7 @@ public sealed class GetTripSearchPlansHandler(IApplicationDbContext db, TimeProv
         var total = await query.CountAsync(cancellationToken);
         var plans = await query
             .Skip((request.Page - 1) * request.PageSize).Take(request.PageSize)
-            .Include(p => p.Items).Include(p => p.Destination)
+            .Include(p => p.Items).Include(p => p.Destination).Include(p => p.TripSearch)
             .AsSplitQuery()
             .ToListAsync(cancellationToken);
 

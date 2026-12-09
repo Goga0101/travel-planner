@@ -48,6 +48,14 @@ public sealed class TripPlanningEngine(
 
         // 1. Date combinations
         var combos = DateCombinationGenerator.Generate(request.EarliestDeparture, request.LatestReturn, request.DurationDays, today, _options.MaxDateCombinations);
+        // Trips last DurationDays to DurationDays + FlexDays. The dates asked for (out on the first day of the window, back on
+        // the last) come first only when that trip has an allowed length; otherwise every trip is ranked by its score.
+        var exact = new TravelDates(request.EarliestDeparture, request.LatestReturn);
+        var longestDays = FlightWindowRequest.LongestFor(request.DurationDays, request.EarliestDeparture, request.LatestReturn);
+        var pinExact = exact.DurationDays >= request.DurationDays && exact.DurationDays <= longestDays && exact.Departure > today;
+        if (pinExact && !combos.Contains(exact))
+            combos = [exact, .. combos];
+        int Pin(TravelDates dates) => pinExact && dates == exact ? 0 : 1;
         if (combos.Count == 0)
             throw new PlanningException(T.Get("error.noDates"));
 
@@ -102,7 +110,8 @@ public sealed class TripPlanningEngine(
             else
             {
                 var windowRequest = new FlightWindowRequest(request.Origin.IataCode, airport.IataCode, request.EarliestDeparture, request.LatestReturn,
-                    request.DurationDays, request.Travelers, currency, prefs.MaxStops, prefs.IncludeCheckedBaggage, _options.MaxFlightOffersPerWindow);
+                    request.DurationDays, request.Travelers, currency, prefs.MaxStops, prefs.IncludeCheckedBaggage, _options.MaxFlightOffersPerWindow,
+                    longestDays);
                 result = job.SelfTransfer
                     ? await CallAsync(token => ((ISelfTransferFlightProvider)job.Provider).SearchSelfTransferAsync(windowRequest, token), job.Provider.Name, ct)
                     : await CallAsync(token => ((IFlightWindowSearchProvider)job.Provider).SearchWindowAsync(windowRequest, token), job.Provider.Name, ct);
@@ -135,6 +144,7 @@ public sealed class TripPlanningEngine(
 
         await conversion.EnsureAsync(allFlights.Select(f => f.Currency), cancellationToken);
         var found = FoundFlights(flightResults, conversion, currency, request.Budget);
+        var caps = PlanCaps(destinations.Count);
 
         // 3. Shortlist: cheapest affordable date combinations per destination
         var shortlist = new List<(Destination Destination, TravelDates Dates, List<FlightOffer> Flights)>();
@@ -167,11 +177,13 @@ public sealed class TripPlanningEngine(
             shortlist.AddRange(perDate
                 .Select(x => (x.Dates, Flights: x.Priced.Where(p => p.Price <= request.Budget).Select(p => p.Flight).ToList()))
                 .Where(x => x.Flights.Count > 0)
-                .OrderBy(x => conversion.TryConvert(x.Flights[0].TotalPrice, x.Flights[0].Currency, out var p) ? p : decimal.MaxValue)
-                .Take(_options.MaxCombosPerDestinationForAccommodation)
+                .OrderBy(x => Pin(x.Dates))
+                .ThenBy(x => conversion.TryConvert(x.Flights[0].TotalPrice, x.Flights[0].Currency, out var p) ? p : decimal.MaxValue)
+                .Take(caps.CombosPerDestination)
                 .Select(x => (destination, x.Dates, x.Flights)));
         }
 
+        await conversion.EnsureAsync([_budget.CheckedBagFeeCurrency], cancellationToken);
         if (shortlist.Count == 0)
         {
             warnings.Add(T.Get("warn.flightsOverBudget"));
@@ -191,7 +203,10 @@ public sealed class TripPlanningEngine(
             warnings.Add(T.Get("warn.noAccommodationProvider"));
 
         var rooms = (int)Math.Ceiling(request.Travelers / 2.0);
-        var stays = shortlist.Select(s => (s.Destination, s.Dates)).DistinctBy(s => (s.Destination.Id, s.Dates)).ToList();
+        // The stay runs from the day the outbound flight lands (overnight flights arrive the next day) to the day the return leaves.
+        var stays = shortlist
+            .SelectMany(s => s.Flights.Take(caps.FlightsPerCombo).Select(f => (s.Destination, Dates: StayDates.For(s.Dates, f.Outbound, f.Inbound))))
+            .DistinctBy(s => (s.Destination.Id, s.Dates)).ToList();
         var accJobs = (from s in stays from p in accProviders select (s.Destination, s.Dates, Provider: p)).ToList();
         var accResults = new ConcurrentDictionary<(Guid DestinationId, TravelDates Dates), ConcurrentBag<AccommodationOffer>>();
         var accDone = 0;
@@ -228,16 +243,15 @@ public sealed class TripPlanningEngine(
         var candidates = new List<PlanCandidate>();
         foreach (var (destination, dates, offers) in shortlist)
         {
-            var hotels = accResults.TryGetValue((destination.Id, dates), out var bag)
-                ? bag.Select(h => (Offer: h, Price: conversion.TryConvert(h.TotalPrice, h.Currency, out var p) ? p : decimal.MaxValue))
-                    .OrderBy(h => h.Price).ThenByDescending(h => h.Offer.ReviewScore ?? 0)
-                    .DistinctBy(h => h.Offer.PropertyId)
-                    .Take(_options.MaxAccommodationsPerCandidate)
-                    .Select(h => h.Offer).ToList()
-                : [];
-
-            foreach (var flight in offers.Take(_options.MaxFlightsPerCandidate))
+            foreach (var flight in offers.Take(caps.FlightsPerCombo))
             {
+                var hotels = accResults.TryGetValue((destination.Id, StayDates.For(dates, flight.Outbound, flight.Inbound)), out var bag)
+                    ? bag.Select(h => (Offer: h, Price: conversion.TryConvert(h.TotalPrice, h.Currency, out var p) ? p : decimal.MaxValue))
+                        .OrderBy(h => h.Price).ThenByDescending(h => h.Offer.ReviewScore ?? 0)
+                        .DistinctBy(h => h.Offer.PropertyId)
+                        .Take(_options.MaxAccommodationsPerCandidate)
+                        .Select(h => h.Offer).ToList()
+                    : [];
                 if (hotels.Count == 0)
                 {
                     var reason = accProviders.Count == 0 ? T.Get("reason.noAccommodationProvider") : T.Get("reason.noAccommodationMatch");
@@ -251,7 +265,8 @@ public sealed class TripPlanningEngine(
         foreach (var c in candidates) c.Budget = CalculateBudget(c, request, conversion, now);
         ApplyScores(candidates, request.Budget);
 
-        var finalists = Diversify(candidates.Where(c => c.Budget.IsAffordable).OrderByDescending(c => c.Score!.Score), _options.MaxResults * 2);
+        var finalists = Diversify(candidates.Where(c => c.Budget.IsAffordable).OrderBy(c => Pin(c.Dates)).ThenByDescending(c => c.Score!.Score),
+            caps.Plans * 2, caps.PlansPerDestination);
         if (finalists.Count == 0)
         {
             finalists = candidates.OrderBy(c => c.Budget.TotalEstimatedCost).DistinctBy(c => c.Destination.Id)
@@ -263,11 +278,16 @@ public sealed class TripPlanningEngine(
         var transferCache = new ConcurrentDictionary<string, IReadOnlyList<TransferOption>>();
         var transportCalls = 0;
         await Report(78, T.Get("progress.transfers"));
-        await Parallel.ForEachAsync(finalists.Where(c => c.Accommodation is { HasCoordinates: true }).DistinctBy(TransferKey), ParallelismFor(cancellationToken), async (c, ct) =>
+        // The return transfer goes to the airport the return flight leaves from, which may differ from the arrival airport.
+        var transferJobs = finalists.Where(c => c.Accommodation is { HasCoordinates: true })
+            .SelectMany(c => new[] { (Candidate: c, Airport: c.ArrivalAirport), (Candidate: c, Airport: c.ReturnDepartureAirport) })
+            .DistinctBy(j => TransferKey(j.Candidate, j.Airport));
+        await Parallel.ForEachAsync(transferJobs, ParallelismFor(cancellationToken), async (job, ct) =>
         {
+            var (c, airport) = job;
             var options = new List<TransferOption>();
-            var transportRequest = new TransportSearchRequest(c.Destination.Id, c.ArrivalAirport.IataCode, c.ArrivalAirport.Name,
-                c.ArrivalAirport.Latitude, c.ArrivalAirport.Longitude, c.Accommodation!.Latitude!.Value, c.Accommodation.Longitude!.Value,
+            var transportRequest = new TransportSearchRequest(c.Destination.Id, airport.IataCode, airport.Name,
+                airport.Latitude, airport.Longitude, c.Accommodation!.Latitude!.Value, c.Accommodation.Longitude!.Value,
                 c.Accommodation.Name, request.Travelers, currency);
             foreach (var provider in transport)
             {
@@ -276,26 +296,28 @@ public sealed class TripPlanningEngine(
                 if (result.Succeeded) options.AddRange(result.Data!);
                 else warnings.ProviderFailure("Transfers", provider.Name, result.Error);
             }
-            transferCache[TransferKey(c)] = options;
+            transferCache[TransferKey(c, airport)] = options;
         });
 
         foreach (var c in finalists)
         {
-            var routed = transferCache.GetValueOrDefault(TransferKey(c)) ?? [];
-            var options = BuildTransferOptions(c.Destination, c.ArrivalAirport, routed);
-            await conversion.EnsureAsync(options.Select(o => o.CostCurrency), cancellationToken);
+            var options = BuildTransferOptions(c.Destination, c.ArrivalAirport, transferCache.GetValueOrDefault(TransferKey(c, c.ArrivalAirport)) ?? []);
+            var returnOptions = c.ReturnDepartureAirport.IataCode == c.ArrivalAirport.IataCode
+                ? options
+                : BuildTransferOptions(c.Destination, c.ReturnDepartureAirport, transferCache.GetValueOrDefault(TransferKey(c, c.ReturnDepartureAirport)) ?? []);
+            await conversion.EnsureAsync(options.Concat(returnOptions).Select(o => o.CostCurrency), cancellationToken);
             c.TransferDuration = options.Where(o => o.Duration.HasValue && o.Mode != TransferMode.Information).Select(o => o.Duration).Min();
             c.Drafts.Add(PlanItemDraftFactory.Transfer(TransferDirection.AirportToAccommodation, c.ArrivalAirport, c.Accommodation, options, request.Travelers, now));
-            c.Drafts.Add(PlanItemDraftFactory.Transfer(TransferDirection.AccommodationToAirport, c.ArrivalAirport, c.Accommodation, options, request.Travelers, now));
+            c.Drafts.Add(PlanItemDraftFactory.Transfer(TransferDirection.AccommodationToAirport, c.ReturnDepartureAirport, c.Accommodation, returnOptions, request.Travelers, now));
             c.Budget = CalculateBudget(c, request, conversion, now);
         }
 
         // 7. Final ranking
         await Report(95, T.Get("progress.ranking"));
         ApplyScores(finalists, request.Budget);
-        var affordable = finalists.Where(c => c.Budget.IsAffordable).OrderByDescending(c => c.Score!.Score).ToList();
+        var affordable = finalists.Where(c => c.Budget.IsAffordable).OrderBy(c => Pin(c.Dates)).ThenByDescending(c => c.Score!.Score).ToList();
         var resultPlans = affordable.Count > 0
-            ? Diversify(affordable, _options.MaxResults)
+            ? Diversify(affordable, caps.Plans, caps.PlansPerDestination)
             : finalists.OrderBy(c => c.Budget.TotalEstimatedCost).Take(_options.MaxOverBudgetFallbackPlans).ToList();
 
         if (affordable.Count == 0)
@@ -330,22 +352,27 @@ public sealed class TripPlanningEngine(
     private PlanCandidate BuildCandidate(Destination destination, TravelDates dates, FlightOffer flight, AccommodationOffer? accommodation,
         string? unavailableReason, PlanningRequest request, DateTimeOffset now)
     {
-        var arrival = destination.Airports.FirstOrDefault(a => a.IataCode == flight.Outbound.ArrivalAirport) ?? PrimaryAirport(destination);
+        var arrival = AirportFor(destination, flight.Outbound.ArrivalAirport, request);
+        var returnAirport = AirportFor(destination, flight.Inbound.DepartureAirport, request);
         var rooms = (int)Math.Ceiling(request.Travelers / 2.0);
+        var stay = StayDates.For(dates, flight.Outbound, flight.Inbound);
         var candidate = new PlanCandidate
         {
             Destination = destination,
             ArrivalAirport = arrival,
+            ReturnAirport = returnAirport,
             Dates = dates,
             Flight = flight,
             Accommodation = accommodation
         };
         candidate.Drafts.Add(PlanItemDraftFactory.Flight(flight, request.Travelers));
+        if (request.Preferences.IncludeCheckedBaggage && PlanItemDraftFactory.CheckedBaggage(flight, request.Travelers, _budget, now) is { } bags)
+            candidate.Drafts.Add(bags);
         if (accommodation is not null)
-            candidate.Drafts.AddRange(PlanItemDraftFactory.Accommodation(accommodation, dates, request.Travelers, rooms));
+            candidate.Drafts.AddRange(PlanItemDraftFactory.Accommodation(accommodation, stay, request.Travelers, rooms));
         else
-            candidate.Drafts.Add(PlanItemDraftFactory.AccommodationUnavailable(dates, unavailableReason ?? string.Empty, now,
-                accommodationSearchLinks.Build(destination.City, destination.Country, dates.CheckIn, dates.CheckOut, request.Travelers, rooms)));
+            candidate.Drafts.Add(PlanItemDraftFactory.AccommodationUnavailable(stay, unavailableReason ?? string.Empty, now,
+                accommodationSearchLinks.Build(destination.City, destination.Country, stay.CheckIn, stay.CheckOut, request.Travelers, rooms)));
 
         if (request.Preferences.IncludeDailyExpenseEstimates)
             candidate.Drafts.AddRange(PlanItemDraftFactory.DailyExpenses(_budget, dates.DurationDays, request.Travelers, now));
@@ -363,14 +390,36 @@ public sealed class TripPlanningEngine(
         for (var i = 0; i < candidates.Count; i++) candidates[i].Score = scores[i];
     }
 
-    private List<PlanCandidate> Diversify(IEnumerable<PlanCandidate> ordered, int take)
+    /// <summary>
+    /// Plan limits for this many destinations. A search for one or two cities has room for many plans, so every date and
+    /// flight worth a look gets its own plan (with details) instead of only the best two; a wide search keeps a few per city.
+    /// </summary>
+    private (int Plans, int PlansPerDestination, int CombosPerDestination, int FlightsPerCombo) PlanCaps(int destinationCount)
+    {
+        var perDestination = Math.Max(_options.MaxPlansPerDestination, _options.MaxPlans / Math.Max(1, destinationCount));
+        var plans = Math.Max(_options.MaxResults, Math.Min(_options.MaxPlans, perDestination * destinationCount));
+        var wide = perDestination > _options.MaxPlansPerDestination;
+        return (plans, perDestination,
+            Math.Max(_options.MaxCombosPerDestinationForAccommodation, perDestination),
+            wide ? Math.Max(_options.MaxFlightsPerCandidate, _options.MaxFlightsPerDate) : _options.MaxFlightsPerCandidate);
+    }
+
+    /// <summary>
+    /// Best first, at most <paramref name="perDestinationCap"/> per destination and one plan per flight: the same flights
+    /// sold as one ticket and as two one-way tickets count once.
+    /// </summary>
+    private static List<PlanCandidate> Diversify(IEnumerable<PlanCandidate> ordered, int take, int perDestinationCap)
     {
         var perDestination = new Dictionary<Guid, int>();
+        var flights = new HashSet<(Guid, string, string)>();
+        var shapes = new HashSet<(Guid, DateTime, DateTime, int, int)>();
         var result = new List<PlanCandidate>();
         foreach (var c in ordered)
         {
             var count = perDestination.GetValueOrDefault(c.Destination.Id);
-            if (count >= _options.MaxPlansPerDestination) continue;
+            if (count >= perDestinationCap || !flights.Add((c.Destination.Id, c.Flight.Provider, c.Flight.Signature)) ||
+                !shapes.Add((c.Destination.Id, c.Flight.Outbound.DepartureLocal, c.Flight.Inbound.DepartureLocal, c.Flight.Outbound.Stops, c.Flight.Inbound.Stops)))
+                continue;
             perDestination[c.Destination.Id] = count + 1;
             result.Add(c);
             if (result.Count == take) break;
@@ -453,8 +502,17 @@ public sealed class TripPlanningEngine(
     internal static Airport PrimaryAirport(Destination destination) =>
         destination.Airports.MinBy(a => Math.Pow(a.Latitude - destination.Latitude, 2) + Math.Pow(a.Longitude - destination.Longitude, 2))!;
 
-    private static string TransferKey(PlanCandidate c) =>
-        $"{c.ArrivalAirport.IataCode}|{c.Accommodation?.Provider}|{c.Accommodation?.PropertyId}";
+    /// <summary>
+    /// The airport a flight actually uses: one of the destination's airports, another airport of the same city (a city
+    /// search for Istanbul also lands at Sabiha Gökçen), or the destination's main airport when the code is unknown.
+    /// </summary>
+    internal static Airport AirportFor(Destination destination, string? iata, PlanningRequest request) =>
+        destination.Airports.FirstOrDefault(a => string.Equals(a.IataCode, iata, StringComparison.OrdinalIgnoreCase))
+        ?? request.CityAirports.FirstOrDefault(a => string.Equals(a.IataCode, iata, StringComparison.OrdinalIgnoreCase))
+        ?? PrimaryAirport(destination);
+
+    private static string TransferKey(PlanCandidate c, Airport airport) =>
+        $"{airport.IataCode}|{c.Accommodation?.Provider}|{c.Accommodation?.PropertyId}";
 
     private ParallelOptions ParallelismFor(CancellationToken ct) => new()
     {

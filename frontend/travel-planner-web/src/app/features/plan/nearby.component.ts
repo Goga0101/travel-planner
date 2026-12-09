@@ -99,7 +99,7 @@ export class NearbyComponent {
   });
   protected readonly cheapestStay = computed(() => {
     const hp = this.prices();
-    return hp?.hotels.length ? Math.min(...hp.hotels.map((h) => h.lowestNightly)) * hp.nights * Math.max(1, hp.rooms) : 0;
+    return hp?.hotels.length ? Math.min(...hp.hotels.map((h) => h.lowestNightly)) * hp.nights : 0;
   });
   protected readonly pricesLoading = signal(false);
   protected readonly showAll = signal(false);

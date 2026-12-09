@@ -7,6 +7,12 @@ namespace TravelPlanner.Application.Planning;
 public static class FlightFilter
 {
     /// <summary>
+    /// Shortest direction (door to door) that can include a change of airport: the connection times are not known, but
+    /// two flights plus getting across a city (e.g. Bergamo to Malpensa) and checking in again take at least this long.
+    /// </summary>
+    public static readonly TimeSpan MinAirportChangeLegDuration = TimeSpan.FromHours(8);
+
+    /// <summary>
     /// Removes offers that violate the user's preferences. Unknown values (e.g. baggage not reported by the
     /// provider) are not treated as violations; they are surfaced as notes instead.
     /// </summary>
@@ -29,12 +35,18 @@ public static class FlightFilter
 
         if (preferences.IncludeCheckedBaggage && offer.IncludedCheckedBags == 0) return false;
 
+        if (!AirportChangeIsPlausible(offer.Outbound) || !AirportChangeIsPlausible(offer.Inbound)) return false;
+
         if (preferences.PreferredDepartureTime != DepartureTimePreference.Any &&
             !InWindow(offer.Outbound.DepartureLocal, preferences.PreferredDepartureTime))
             return false;
 
         return true;
     }
+
+    /// <summary>A direction without a change of airport, or one whose known duration leaves time to cross between the airports.</summary>
+    public static bool AirportChangeIsPlausible(FlightItinerary leg) =>
+        !leg.AirportChange || leg.Duration >= MinAirportChangeLegDuration;
 
     public static bool InWindow(DateTime localTime, DepartureTimePreference preference)
     {

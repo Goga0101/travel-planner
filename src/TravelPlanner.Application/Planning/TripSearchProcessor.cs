@@ -62,8 +62,12 @@ public sealed class TripSearchProcessor(
 
             // Towns without an airport fly to their gateway airports (untracked destinations, so nothing is saved).
             await Features.TripSearches.GatewayAirports.LoadAsync(db, destinations, cancellationToken);
+            // A city search ("IST") also finds flights to the city's other airports (SAW): load them for the transfers.
+            var cityCodes = destinations.SelectMany(d => d.Airports).Select(a => a.CityCode).OfType<string>().Distinct().ToList();
+            var cityAirports = cityCodes.Count == 0 ? []
+                : await db.Airports.AsNoTracking().Where(a => a.CityCode != null && cityCodes.Contains(a.CityCode)).ToListAsync(cancellationToken);
             var request = new PlanningRequest(origin, destinations, search.EarliestDeparture, search.LatestReturn, search.DurationDays,
-                search.Travelers, search.BudgetAmount, search.BudgetCurrency, search.Preferences);
+                search.Travelers, search.BudgetAmount, search.BudgetCurrency, search.Preferences) { CityAirports = cityAirports };
 
             var result = await engine.PlanAsync(request,
                 p => progressReporter.ReportAsync(search.Id, p.Percent, p.Message, cancellationToken), cancellationToken);

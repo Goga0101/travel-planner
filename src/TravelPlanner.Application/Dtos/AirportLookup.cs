@@ -17,6 +17,8 @@ public sealed class AirportLookup
 
     private AirportLookup(IReadOnlyDictionary<string, Airport> airports) => _airports = airports;
 
+    public Airport? Find(string iata) => _airports.GetValueOrDefault(iata.ToUpperInvariant());
+
     public string? CityOf(string iata) => _airports.TryGetValue(iata, out var a) ? a.CityIn(T.CurrentLanguage) : null;
 
     public ViaStopDto Stop(string iata) =>

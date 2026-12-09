@@ -15,7 +15,14 @@ public sealed record PlanningRequest(
     int Travelers,
     decimal Budget,
     string Currency,
-    TripPreferences Preferences);
+    TripPreferences Preferences)
+{
+    /// <summary>
+    /// Other airports of the destinations' cities (Sabiha Gökçen next to Istanbul Airport), for flights that land at an
+    /// airport the destination does not list. Keyed lookups only; empty when unknown.
+    /// </summary>
+    public IReadOnlyList<Airport> CityAirports { get; init; } = [];
+}
 
 public sealed record PlanningProgress(int Percent, string Message);
 
@@ -23,6 +30,9 @@ public sealed class PlanCandidate
 {
     public required Destination Destination { get; init; }
     public required Airport ArrivalAirport { get; init; }
+    /// <summary>The airport the return flight leaves from; null = the arrival airport.</summary>
+    public Airport? ReturnAirport { get; init; }
+    public Airport ReturnDepartureAirport => ReturnAirport ?? ArrivalAirport;
     public required TravelDates Dates { get; init; }
     public required FlightOffer Flight { get; init; }
     public AccommodationOffer? Accommodation { get; init; }

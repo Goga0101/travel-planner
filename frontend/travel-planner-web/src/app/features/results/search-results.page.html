@@ -58,7 +58,7 @@
   }
 
   @if (s.warnings.length) {
-    <details class="warnings" [open]="s.warnings.length <= 3">
+    <details class="warnings">
       <summary>{{ 'results.notes' | t: { count: s.warnings.length } }}</summary>
       <ul>
         @for (w of s.warnings; track w) { <li>{{ w }}</li> }
@@ -76,14 +76,17 @@
       }
 
       <div class="toolbar card">
-        <div class="field inline sort-pills">
-          <span class="label" id="sort-label">{{ 'results.sortBy' | t }}</span>
-          <div class="pill-group" role="radiogroup" aria-labelledby="sort-label">
-            @for (o of sortOptions; track o.value) {
-              <button type="button" role="radio" class="pill-btn" [class.active]="sort() === o.value" [attr.aria-checked]="sort() === o.value"
-                      (click)="changeSort(o.value)">{{ o.label | t }}</button>
-            }
-          </div>
+        <div class="field inline">
+          <label for="sortBy">{{ 'results.sortBy' | t }}</label>
+          <select id="sortBy" [ngModel]="sort()" (ngModelChange)="changeSort($event)">
+            @for (o of sortOptions; track o.value) { <option [value]="o.value">{{ o.label | t }}</option> }
+          </select>
+        </div>
+        <div class="field inline">
+          <label for="planStops">{{ 'search.maxStops' | t }}</label>
+          <select id="planStops" [ngModel]="maxStops()" (ngModelChange)="maxStops.set($event)">
+            @for (o of stopOptions; track o.value) { <option [ngValue]="o.value">{{ o.label | t: { count: o.value ?? 0 } }}</option> }
+          </select>
         </div>
         <div class="field inline">
           <label for="maxTotal">{{ 'results.maxTotal' | t }}</label>
@@ -96,12 +99,13 @@
             @for (d of destinationsInResults(); track d.id) { <option [value]="d.id">{{ d.city }}</option> }
           </select>
         </div>
-        <label class="checkbox">
-          <input type="checkbox" [ngModel]="hideIncomplete()" (ngModelChange)="hideIncomplete.set($event)" /> {{ 'results.onlyComplete' | t }}
-        </label>
+        @if (hasCompletePlans()) {
+          <label class="checkbox">
+            <input type="checkbox" [ngModel]="hideIncomplete()" (ngModelChange)="hideIncomplete.set($event)" /> {{ 'results.onlyComplete' | t }}
+          </label>
+        }
       </div>
 
-      <app-verification-legend />
       <app-error-banner [error]="plansError()">
         <button type="button" class="btn btn-sm alert-action" (click)="loadPlans()">{{ 'common.retry' | t }}</button>
       </app-error-banner>

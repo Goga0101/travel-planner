@@ -19,9 +19,6 @@
           <app-icon name="pin" [size]="15" /> {{ 'search.modeManual' | t }}
         </button>
       </div>
-      @if (originSuggested() && origin(); as o) {
-        <span class="location-pill"><app-icon name="pin" [size]="14" /> {{ 'search.originNearestShort' | t }}: <strong>{{ o.city }}</strong> <span class="iata">{{ o.iataCode }}</span></span>
-      }
     </div>
 
     <div class="sp-tile sp-origin">
@@ -72,9 +69,7 @@
       <div class="sp-section">
         <div class="sp-section-head">
           <span class="label" id="continents-label">{{ 'search.continents' | t }}</span>
-          <span class="hint">
-            @if (selectedContinents().length) { {{ 'search.continentsPicked' | t }} } @else { {{ 'search.continentsAll' | t }} }
-          </span>
+          <span class="hint">{{ 'search.continentsOptional' | t }}</span>
         </div>
         <div class="chips" role="group" aria-labelledby="continents-label">
           @for (c of continents; track c) {
@@ -168,7 +163,7 @@
         <div class="field">
           <label for="duration"><app-icon name="clock" [size]="14" /> {{ 'search.duration' | t }}</label>
           <input id="duration" type="number" min="2" max="30" formControlName="durationDays" aria-describedby="duration-hint" />
-          <p class="hint" id="duration-hint">{{ 'unit.nights' | t: { count: nights() } }}</p>
+          <p class="hint" id="duration-hint">{{ 'search.durationFlex' | t: { count: nights() } }}</p>
           @if (showError('durationDays')) { <p class="field-error">{{ 'search.durationError' | t }}</p> }
           @for (msg of serverErrors('durationDays'); track msg) { <p class="field-error">{{ msg }}</p> }
         </div>
@@ -201,11 +196,6 @@
     </div>
 
     <div formGroupName="preferences">
-      <label class="sp-option">
-        <input type="checkbox" formControlName="allowSelfTransfer" />
-        <span><strong>{{ 'search.selfTransfer' | t }}</strong> <span class="muted small">{{ 'search.selfTransferHint' | t }}</span></span>
-      </label>
-
       <details class="preferences">
         <summary><app-icon name="sliders" [size]="18" /> {{ 'search.preferences' | t }}</summary>
         <div class="grid grid-3">
@@ -239,6 +229,10 @@
           <label class="checkbox"><input type="checkbox" formControlName="includeCheckedBaggage" /> {{ 'search.checkedBag' | t }}</label>
           <label class="checkbox"><input type="checkbox" formControlName="includeDailyExpenseEstimates" /> {{ 'search.dailyEstimates' | t }}</label>
         </div>
+        <label class="sp-option">
+          <input type="checkbox" formControlName="allowSelfTransfer" />
+          <span><strong>{{ 'search.selfTransfer' | t }}</strong> <span class="muted small">{{ 'search.selfTransferHint' | t }}</span></span>
+        </label>
       </details>
     </div>
 
@@ -251,7 +245,6 @@
     <p class="visually-hidden" aria-live="polite">{{ announcement() }}</p>
 
     <div class="sp-footer">
-      <p class="hint"><app-icon name="check" [size]="16" /> {{ (isManual() ? 'search.footerManual' : 'search.footerAuto') | t }}</p>
       <button type="submit" class="btn btn-deep btn-lg sp-submit" [disabled]="submitting()">
         @if (submitting()) {
           <span class="spinner" aria-hidden="true"></span> {{ 'search.submitting' | t }}
@@ -292,7 +285,11 @@
       <h2 id="popular-title" class="section-title">{{ 'home.popularTitle' | t }}</h2>
       <p class="muted">{{ 'home.popularLead' | t }}</p>
     </div>
-    <a class="text-link" href="#more" (click)="showAllDestinations($event)">{{ 'home.viewAll' | t }} <app-icon name="arrowRight" [size]="16" /></a>
+    @if (moreCount() > 0) {
+      <button type="button" class="text-link" (click)="showAll.set(!showAll())" [attr.aria-expanded]="showAll()">
+        {{ (showAll() ? 'home.showLess' : 'home.viewAllCount') | t: { count: moreCount() } }} <app-icon name="arrowRight" [size]="16" />
+      </button>
+    }
   </div>
   <div class="dest-grid">
     @for (d of popular(); track d.id) {
@@ -316,17 +313,19 @@
       @for (i of [1, 2, 3, 4]; track i) { <div class="dest-card skeleton" aria-hidden="true"></div> }
     }
   </div>
-</section>
-
-<section class="container section" id="leaderboard" aria-labelledby="leaderboard-title">
-  <div class="section-heading">
-    <div>
-      <p class="eyebrow">🏆 {{ 'board.eyebrow' | t }}</p>
-      <h2 id="leaderboard-title" class="section-title">{{ 'board.title' | t }}</h2>
-      <p class="muted">{{ 'board.lead' | t }}</p>
+  @if (showAll()) {
+    <div class="more-grid" id="more">
+      @for (d of more(); track d.id) {
+        <button type="button" class="mini-card" (click)="pickDestination(d)" [attr.aria-label]="'dest.plan' | t: { city: d.city }">
+          <img [src]="photo(d.code)" [attr.srcset]="srcset(d.code)" sizes="(min-width: 960px) 280px, (min-width: 560px) 46vw, 92vw" alt="" loading="lazy" decoding="async" width="600" height="400" />
+          <span class="mini-card-body">
+            <span class="mini-name">{{ d.city }} <span class="muted small">{{ d.country }}</span></span>
+            <span class="muted small"><app-icon name="plane" [size]="14" /> {{ d.airportCodes.join(' · ') }}</span>
+          </span>
+        </button>
+      }
     </div>
-  </div>
-  <app-leaderboard />
+  }
 </section>
 
 <section class="section section-band" id="how" aria-labelledby="how-title">
@@ -353,57 +352,13 @@
   </div>
 </section>
 
-<section class="container section" id="about" aria-labelledby="about-title">
-  <div class="trust-strip">
-    <div class="trust-intro">
-      <span class="icon-badge"><app-icon name="scale" [size]="22" /></span>
-      <div>
-        <h2 id="about-title" class="trust-title">{{ 'home.aboutTitle' | t }}</h2>
-        <p class="muted small">{{ 'home.aboutText' | t }}</p>
-      </div>
-    </div>
-    <ul class="trust-list">
-      @for (b of benefits; track b.key) {
-        <li>
-          <app-icon [name]="b.icon" [size]="18" />
-          <span><strong>{{ b.title | t }}</strong><span class="muted small">{{ b.text | t }}</span></span>
-        </li>
-      }
-    </ul>
-  </div>
-</section>
-
-<section class="container section" id="more" aria-labelledby="more-title">
+<section class="container section" id="leaderboard" aria-labelledby="leaderboard-title">
   <div class="section-heading">
     <div>
-      <p class="eyebrow">{{ 'home.moreEyebrow' | t }}</p>
-      <h2 id="more-title" class="section-title">{{ 'home.moreTitle' | t }}</h2>
+      <p class="eyebrow">🏆 {{ 'board.eyebrow' | t }}</p>
+      <h2 id="leaderboard-title" class="section-title">{{ 'board.title' | t }}</h2>
+      <p class="muted">{{ 'board.lead' | t }}</p>
     </div>
-    @if (moreCount() > 4) {
-      <button type="button" class="text-link" (click)="showAll.set(!showAll())" [attr.aria-expanded]="showAll()">
-        {{ (showAll() ? 'home.showLess' : 'home.viewAllCount') | t: { count: moreCount() } }} <app-icon name="arrowRight" [size]="16" />
-      </button>
-    }
   </div>
-  <div class="more-grid">
-    @for (d of more(); track d.id) {
-      <button type="button" class="mini-card" (click)="pickDestination(d)" [attr.aria-label]="'dest.plan' | t: { city: d.city }">
-        <img [src]="photo(d.code)" [attr.srcset]="srcset(d.code)" sizes="(min-width: 960px) 280px, (min-width: 560px) 46vw, 92vw" alt="" loading="lazy" decoding="async" width="600" height="400" />
-        <span class="mini-card-body">
-          <span class="mini-name">{{ d.city }} <span class="muted small">{{ d.country }}</span></span>
-          <span class="muted small"><app-icon name="plane" [size]="14" /> {{ d.airportCodes.join(' · ') }}</span>
-        </span>
-      </button>
-    }
-  </div>
-</section>
-
-<section class="container section">
-  <div class="final-cta">
-    <div>
-      <h2 class="section-title">{{ 'home.finalTitle' | t }}</h2>
-      <p>{{ 'home.finalText' | t }}</p>
-    </div>
-    <button type="button" class="btn btn-deep btn-lg" (click)="startPlanning()">{{ 'home.finalBtn' | t }} <app-icon name="arrowRight" [size]="18" /></button>
-  </div>
+  <app-leaderboard />
 </section>

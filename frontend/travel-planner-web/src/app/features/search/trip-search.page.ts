@@ -1,5 +1,5 @@
 import { DOCUMENT } from '@angular/common';
-import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal, effect } from '@angular/core';
 import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
@@ -109,12 +109,6 @@ export class TripSearchPage {
   protected readonly featuredCode = 'lisbon';
   protected readonly featuredDays = 5;
   protected readonly featuredHighlights: TranslationKey[] = ['featured.h1', 'featured.h2', 'featured.h3'];
-  protected readonly benefits: { key: string; icon: IconName; title: TranslationKey; text: TranslationKey }[] = [
-    { key: 'compare', icon: 'scale', title: 'benefit.compare.title', text: 'benefit.compare.text' },
-    { key: 'budget', icon: 'wallet', title: 'benefit.budget.title', text: 'benefit.budget.text' },
-    { key: 'discover', icon: 'compass', title: 'benefit.discover.title', text: 'benefit.discover.text' },
-    { key: 'flexible', icon: 'calendar', title: 'benefit.flexible.title', text: 'benefit.flexible.text' },
-  ];
   protected readonly steps: { icon: IconName; title: TranslationKey; text: TranslationKey }[] = [
     { icon: 'sliders', title: 'step.1.title', text: 'step.1.text' },
     { icon: 'sparkles', title: 'step.2.title', text: 'step.2.text' },
@@ -171,9 +165,18 @@ export class TripSearchPage {
   protected readonly filteredDestinations = computed(() => {
     const term = this.destinationFilter().trim().toLowerCase();
     const ids = new Set(this.selectedIds());
+    // The server also matches names in the other script ("ბელგია" and "Belgium"); its catalog hits count too.
+    const serverHits = new Set(this.worldMatches().map((p) => p.destinationId).filter((id): id is string => !!id));
     return this.destinations()
       .filter((d) => !ids.has(d.id))
-      .filter((d) => !term || d.city.toLowerCase().includes(term) || d.country.toLowerCase().includes(term) || d.airportCodes.some((c) => c.toLowerCase() === term));
+      .filter(
+        (d) =>
+          !term ||
+          serverHits.has(d.id) ||
+          d.city.toLowerCase().includes(term) ||
+          d.country.toLowerCase().includes(term) ||
+          d.airportCodes.some((c) => c.toLowerCase() === term),
+      );
   });
   /** Catalog destinations with a photo, most popular first; the featured city is shown separately. */
   private readonly gallery = computed(() =>
@@ -181,7 +184,7 @@ export class TripSearchPage {
   );
   protected readonly popular = computed(() => this.gallery().slice(0, 4));
   protected readonly moreCount = computed(() => Math.max(0, this.gallery().length - 4));
-  protected readonly more = computed(() => this.gallery().slice(4, this.showAll() ? undefined : 7));
+  protected readonly more = computed(() => this.gallery().slice(4));
   protected readonly featured = computed(() => this.destinations().find((d) => d.code === this.featuredCode));
   protected readonly originCity = computed(() => {
     const iata = this.formValue().originAirportIata;
@@ -244,6 +247,16 @@ export class TripSearchPage {
 
     // Server-side field errors become stale as soon as the user edits the form.
     this.form.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.serverFieldErrors.set({}));
+
+    // Georgian visitors budget in lari once the API offers it (rates from the National Bank of Georgia).
+    effect(() => {
+      const gel = this.currencies().includes('GEL') && this.i18n.lang() === 'ka';
+      const c = this.form.controls;
+      if (gel && c.budgetCurrency.pristine && c.budgetCurrency.value === 'EUR') {
+        c.budgetCurrency.setValue('GEL');
+        if (c.budgetAmount.pristine && c.budgetAmount.value === 1000) c.budgetAmount.setValue(3000);
+      }
+    });
   }
 
   protected setMode(mode: DestinationMode): void {
@@ -370,12 +383,6 @@ export class TripSearchPage {
     const d = this.featured();
     if (d) this.pickDestination(d);
     else this.startPlanning();
-  }
-
-  protected showAllDestinations(event: Event): void {
-    event.preventDefault();
-    this.showAll.set(true);
-    this.document.getElementById('more')?.scrollIntoView({ block: 'start' });
   }
 
   protected startPlanning(focusId = 'origin'): void {

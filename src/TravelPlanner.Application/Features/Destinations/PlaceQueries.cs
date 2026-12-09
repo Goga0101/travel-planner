@@ -29,12 +29,15 @@ public sealed class SearchPlacesHandler(IApplicationDbContext db, IWorldPlaces w
     /// <summary>A map place this close to a listed city is that city (a district, the same town under another name).</summary>
     private const int SameCityKm = 15;
     private const int MaxTowns = 5;
+    /// <summary>Cities listed per country when a typed word also starts a country name ("მალ": Mali, Malta, Malaysia…).</summary>
+    private const int CitiesPerCountry = 3;
 
     public async Task<IReadOnlyList<PlaceDto>> Handle(SearchPlacesQuery request, CancellationToken cancellationToken)
     {
         var withAirports = await CitiesAsync(request, cancellationToken);
         var towns = withAirports.Count >= request.Max ? [] : await TownsAsync(request.Search, withAirports, cancellationToken);
-        return withAirports.Concat(towns).Take(request.Max).ToList();
+        // Places without a visible name (a map town named "\u200c") are noise.
+        return withAirports.Concat(towns).Where(p => HasVisibleName(p.City)).Take(request.Max).ToList();
     }
 
     /// <summary>
@@ -84,21 +87,42 @@ public sealed class SearchPlacesHandler(IApplicationDbContext db, IWorldPlaces w
 
         // Catalog cities keep their curated (translated) names and their destination id.
         var codes = cities.SelectMany(c => c.AirportCodes).ToList();
-        var catalogAirports = await db.Airports.AsNoTracking()
-            .Where(a => codes.Contains(a.IataCode) && a.DestinationId != null && a.Destination!.IsCatalog && a.Destination.IsActive)
+        var airports = await db.Airports.AsNoTracking()
+            .Where(a => codes.Contains(a.IataCode))
             .Include(a => a.Destination)
             .ToListAsync(cancellationToken);
+        var catalogAirports = airports.Where(a => a.Destination is { IsCatalog: true, IsActive: true }).ToList();
         var language = T.CurrentLanguage;
 
         return cities.Select(c =>
         {
             var destination = catalogAirports.FirstOrDefault(a => c.AirportCodes.Contains(a.IataCode))?.Destination;
             return destination is null
-                ? new PlaceDto(c.CityCode, c.City, c.Country, c.CountryCode, c.Continent, c.AirportCodes, null)
+                ? new PlaceDto(c.CityCode, CityName(c, airports, language), CountryName(c, language), c.CountryCode, c.Continent, c.AirportCodes, null)
                 : new PlaceDto(c.CityCode, destination.CityIn(language), destination.CountryIn(language), c.CountryCode, destination.Region,
                     c.AirportCodes, destination.Id);
         }).ToList();
     }
+
+    /// <summary>
+    /// A non-catalog city's name in the request language: an airport's translated city name (Tbilisi, Kutaisi, Batumi are
+    /// departure airports with Georgian names), then the built-in Georgian names, then the English name of the airport list.
+    /// </summary>
+    private static string CityName(WorldCity city, IReadOnlyList<Airport> airports, string language)
+    {
+        if (language == T.English) return city.City;
+        var translated = airports.Where(a => city.AirportCodes.Contains(a.IataCode))
+            .Select(a => a.Translations.TryGetValue(language, out var t) ? t.City : null)
+            .FirstOrDefault(n => !string.IsNullOrWhiteSpace(n));
+        return translated ?? (language == T.Georgian ? GeorgianCityNames.For(city.CityCode) : null) ?? city.City;
+    }
+
+    private static string CountryName(WorldCity city, string language) =>
+        language == T.Georgian
+            ? GeorgianCountryNames.All.FirstOrDefault(c => c.CountryCode.Equals(city.CountryCode, StringComparison.OrdinalIgnoreCase)).Name ?? city.Country
+            : city.Country;
+
+    public static bool HasVisibleName(string? name) => !string.IsNullOrWhiteSpace(name) && name.Any(char.IsLetterOrDigit);
 
     private static readonly System.Text.RegularExpressions.Regex Georgian = new("[ა-ჰ]");
 
@@ -120,14 +144,42 @@ public sealed class SearchPlacesHandler(IApplicationDbContext db, IWorldPlaces w
             .SelectMany(d => d.Airports.Select(a => world.FindCity(a.IataCode)).OfType<WorldCity>().Take(1))
             .ToList();
 
+        // Cities with a built-in Georgian name ("ბათუმი", "მალაგა"), the exact name first.
+        found.AddRange(GeorgianCityNames.StartingWith(stem)
+            .OrderByDescending(code => GeorgianCityNames.For(code) == term)
+            .Select(world.FindCity).OfType<WorldCity>());
+
         var latin = Transliterate(term);
         // Georgian adds "-ი" to foreign names: "ლონდონი" is London, "ბუენოს-აირესი" Buenos Aires.
         var bare = latin.Length > 4 && latin.EndsWith('i') ? latin[..^1] : latin;
-        foreach (var form in new[] { bare, latin }.Distinct())
+        // "იუ" stands for ü/u: "ბრიუსელი" is Brussels, "ციურიხი" Zürich, "მიუნხენი" Munich.
+        var similar = new List<WorldCity>();
+        foreach (var form in new[] { bare, latin, bare.Replace("iu", "u"), latin.Replace("iu", "u") }.Distinct())
         {
             var prefix = world.SearchCities(form, max).Where(c => c.City.StartsWith(form, StringComparison.OrdinalIgnoreCase)).ToList();
-            found.AddRange(prefix.Count > 0 ? prefix : world.SearchCitiesLike(form, max));
+            if (prefix.Count > 0) found.AddRange(prefix);
+            else similar.AddRange(world.SearchCitiesLike(form, max));
         }
+
+        // A country ("ბელგია", "ბელგ", "ბელგიაში"): its cities, biggest first – after the cities whose own name matches
+        // ("მალ" is Malaga before the cities of Mali, Malta and Malaysia), a few per country when several countries match.
+        if (stem.Length >= 3)
+        {
+            // Names that start like the word ("მალაიზია"); only without one, a name in another case ("მალიში" is Mali).
+            var countries = GeorgianCountryNames.All
+                .Where(c => c.Name.StartsWith(stem, StringComparison.OrdinalIgnoreCase))
+                .Select(c => c.CountryCode).Distinct().ToList();
+            if (countries.Count == 0)
+                countries = GeorgianCountryNames.All
+                    .Where(c => c.Name.Length > 3 && term.StartsWith(c.Name[..^1], StringComparison.OrdinalIgnoreCase))
+                    .Select(c => c.CountryCode).Distinct().ToList();
+            var perCountry = countries.Count == 1 ? max : CitiesPerCountry;
+            foreach (var code in countries)
+                found.AddRange(world.CitiesInCountry(code, perCountry));
+        }
+
+        // Spelled almost alike (one typo per few letters): the weakest matches come last.
+        found.AddRange(similar);
         return found.DistinctBy(c => c.CityCode).Take(max).ToList();
     }
 

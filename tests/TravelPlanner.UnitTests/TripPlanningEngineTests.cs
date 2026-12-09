@@ -30,8 +30,11 @@ public class TripPlanningEngineTests
         Assert.NotEmpty(result.Plans);
         Assert.All(result.Plans, p => Assert.True(p.Budget.IsAffordable));
         Assert.DoesNotContain(result.Plans, p => p.Destination.Code == "paris"); // 900 flight + 300 stay > 1000
-        Assert.Equal("vienna", result.Plans[0].Destination.Code);
-        Assert.Equal(result.Plans.OrderByDescending(p => p.Score!.Score).Select(p => p.Score), result.Plans.Select(p => p.Score));
+        // The exact window (20 → 30 Nov) first, then by score.
+        var exact = new TravelPlanner.Domain.ValueObjects.TravelDates(new DateOnly(2026, 11, 20), new DateOnly(2026, 11, 30));
+        var ordered = result.Plans.OrderBy(p => p.Dates == exact ? 0 : 1).ThenByDescending(p => p.Score!.Score).ToList();
+        Assert.Equal(ordered.Select(p => p.Score), result.Plans.Select(p => p.Score));
+        Assert.Contains(result.Plans, p => p.Destination.Code == "vienna");
     }
 
     [Fact]
@@ -47,15 +50,18 @@ public class TripPlanningEngineTests
     }
 
     [Fact]
-    public async Task Plans_Use_Five_Days_And_Four_Nights()
+    public async Task Window_Longer_Than_The_Allowed_Trip_Is_Not_Pinned_And_Plans_Last_The_Duration()
     {
         var stays = Stays(300);
         var engine = EngineFactory.Create([PricedFlights(_ => 200)], [stays]);
 
+        // Window 20 → 30 Nov (11 days), duration 5 days: trips of 5 to 7 days only, so the 11-day window is no plan.
         var result = await engine.PlanAsync(EngineFactory.Request([City("rome", "FCO")]), null, Ct);
 
-        Assert.All(stays.Requests, r => Assert.Equal(4, r.Nights));
-        Assert.All(result.Plans, p => Assert.Equal(4, p.Dates.Nights));
+        Assert.NotEmpty(result.Plans);
+        Assert.All(result.Plans, p => Assert.InRange(p.Dates.DurationDays, 5, 7));
+        Assert.All(stays.Requests, r => Assert.InRange(r.Nights, 4, 6));
+        Assert.Equal(result.Plans.OrderByDescending(p => p.Score!.Score).Select(p => p.Score), result.Plans.Select(p => p.Score));
     }
 
     [Fact]
@@ -68,7 +74,8 @@ public class TripPlanningEngineTests
             Flight(r.OriginIata, r.DestinationIata, r.DepartureDate, r.ReturnDate, 260, departureHour: 18)
         ]);
         var stays = Stays(300);
-        var options = new PlanningOptions { MaxCombosPerDestinationForAccommodation = 2, MaxFlightsPerCandidate = 3 };
+        // MaxPlans = destinations × MaxPlansPerDestination: no extra room, so the per-destination limits apply.
+        var options = new PlanningOptions { MaxCombosPerDestinationForAccommodation = 2, MaxFlightsPerCandidate = 3, MaxPlans = 4 };
         var engine = EngineFactory.Create([flights], [stays], options: options);
 
         await engine.PlanAsync(EngineFactory.Request([City("rome", "FCO"), City("vienna", "VIE")]), null, Ct);
@@ -76,6 +83,24 @@ public class TripPlanningEngineTests
         var keys = stays.Requests.Select(r => r.CacheKey).ToList();
         Assert.Equal(keys.Count, keys.Distinct().Count());
         Assert.True(stays.Calls <= 2 * 2); // destinations × MaxCombosPerDestinationForAccommodation
+    }
+
+    [Fact]
+    public async Task Single_Destination_Gets_A_Plan_Per_Date_And_Flight()
+    {
+        var flights = new FakeFlightProvider(r =>
+        [
+            Flight(r.OriginIata, r.DestinationIata, r.DepartureDate, r.ReturnDate, 200, departureHour: 7),
+            Flight(r.OriginIata, r.DestinationIata, r.DepartureDate, r.ReturnDate, 220, departureHour: 12)
+        ]);
+        var engine = EngineFactory.Create([flights], [Stays(300)], options: new PlanningOptions { MaxPlans = 40 });
+
+        var result = await engine.PlanAsync(EngineFactory.Request([City("rome", "FCO")]), null, Ct);
+
+        // Seven departure days in the window, two flights each: far more than the two plans a wide search keeps per city.
+        Assert.True(result.Plans.Count > 7, $"{result.Plans.Count} plans");
+        Assert.True(result.Plans.Select(p => p.Dates.Departure).Distinct().Count() > 2);
+        Assert.Equal(result.Plans.Count, result.Plans.Select(p => p.Flight.Signature).Distinct().Count());
     }
 
     [Fact]

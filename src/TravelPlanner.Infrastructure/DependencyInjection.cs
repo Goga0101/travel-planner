@@ -94,7 +94,10 @@ public static class DependencyInjection
         services.AddSingleton(new DataModeAccessor(providers.Mode));
         services.AddSingleton<IDataModeAccessor>(sp => sp.GetRequiredService<DataModeAccessor>());
 
-        services.AddHttpClient<IExchangeRateProvider, EcbExchangeRateProvider>(c => c.Timeout = TimeSpan.FromSeconds(15))
+        // ECB for the euro-area cross rates; the NBG provider wraps it and adds the Georgian lari.
+        services.AddHttpClient<EcbExchangeRateProvider>(c => c.Timeout = TimeSpan.FromSeconds(15))
+            .AddStandardResilienceHandler(o => Configure(o, providers.Http));
+        services.AddHttpClient<IExchangeRateProvider, NbgExchangeRateProvider>(c => c.Timeout = TimeSpan.FromSeconds(15))
             .AddStandardResilienceHandler(o => Configure(o, providers.Http));
 
         var status = new ProviderStatusRegistry();

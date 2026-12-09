@@ -43,6 +43,13 @@ public sealed class WorldPlaces : IWorldPlaces
             .ToList();
     }
 
+    public IReadOnlyList<WorldCity> CitiesInCountry(string countryCode, int max) =>
+        _index.Value.Cities.Values
+            .Where(c => c.CountryCode.Equals(countryCode, StringComparison.OrdinalIgnoreCase))
+            .OrderByDescending(c => c.AirportCodes.Count).ThenBy(c => c.City)
+            .Take(max)
+            .ToList();
+
     public IReadOnlyList<WorldCity> SearchCitiesLike(string latin, int max)
     {
         var t = Simplify(latin);
@@ -50,7 +57,8 @@ public sealed class WorldPlaces : IWorldPlaces
         // One typo per ~4 letters: "barselona" (9) ↔ "barcelona" is 1, "tokio" ↔ "tokyo" is 1, but "rom" does not match "rio".
         var allowed = Math.Max(1, t.Length / 4);
         return _index.Value.Cities.Values
-            .Select(c => (City: c, Distance: Distance(t, Simplify(c.City), allowed)))
+            // Georgian spelling has no double letters: "brusels" is as close to Brussels as "brussels".
+            .Select(c => (City: c, Distance: Math.Min(Distance(t, Simplify(c.City), allowed), Distance(t, Undouble(Simplify(c.City)), allowed))))
             .Where(x => x.Distance <= allowed)
             .OrderBy(x => x.Distance).ThenByDescending(x => x.City.AirportCodes.Count).ThenBy(x => x.City.City)
             .Take(max)
@@ -70,6 +78,15 @@ public sealed class WorldPlaces : IWorldPlaces
             sb.Append(c);
         }
         return sb.ToString().TrimEnd();
+    }
+
+    /// <summary>The same letter twice in a row written once ("brussels" → "brusels").</summary>
+    private static string Undouble(string s)
+    {
+        var sb = new System.Text.StringBuilder(s.Length);
+        foreach (var ch in s)
+            if (sb.Length == 0 || sb[^1] != ch) sb.Append(ch);
+        return sb.ToString();
     }
 
     /// <summary>Levenshtein distance, giving up (returning limit + 1) once it exceeds the limit.</summary>
