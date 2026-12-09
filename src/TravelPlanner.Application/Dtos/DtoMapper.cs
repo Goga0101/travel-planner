@@ -81,8 +81,9 @@ public static class DtoMapper
             items.Select(i => (Item: i, Texts: texts.Item(i))).Select(x => new PlanItemDto(x.Item.Id, x.Item.Type, x.Item.Direction, x.Item.Category,
                 x.Texts.Title, x.Texts.Summary, ProviderLabel(x.Texts.Provider), x.Item.Price, x.Item.Currency,
                 x.Item.ConvertedPrice, x.Item.ExchangeRate, x.Item.ExchangeRateSource, x.Item.ExchangeRateAsOfUtc, x.Item.IncludedInTotal, x.Item.IsRequired,
-                linkPolicy.Sanitize(x.Item.BookingUrl), x.Item.RetrievedAtUtc, x.Item.ExpiresAtUtc, x.Item.IsExpired(nowUtc), x.Item.Verification,
-                AppJson.ParseElement(x.Texts.DetailsJson))).ToList());
+                // Flight links were stored for one passenger in older plans: open them for the whole party.
+                linkPolicy.Sanitize(AviasalesLinks.WithPassengers(x.Item.BookingUrl, p.Travelers)), x.Item.RetrievedAtUtc, x.Item.ExpiresAtUtc, x.Item.IsExpired(nowUtc), x.Item.Verification,
+                AppJson.ParseElement(AviasalesLinks.WithPassengers(x.Texts.DetailsJson, p.Travelers)!))).ToList());
     }
 
     private static FlightSummaryDto FlightSummary(TripPlanItem item, string planCurrency, AirportLookup airports)
@@ -104,10 +105,11 @@ public static class DtoMapper
             it.Stops, it.CarriersOr(validatingCarrier), airports.CityOf(it.DepartureAirport), airports.CityOf(it.ArrivalAirport),
             it.ViaAirports.Select(airports.Stop).ToList(), it.AirportChange);
 
-    public static FoundFlightDto ToDto(this FoundFlight f, Destination destination, AirportLookup airports) =>
+    public static FoundFlightDto ToDto(this FoundFlight f, Destination destination, AirportLookup airports, int travelers = 1) =>
         new(destination.ToRef(), f.DepartureDate, f.ReturnDate, f.Price, f.Currency, f.OriginalPrice, f.OriginalCurrency, f.WithinBudget,
-            ProviderLabel(f.Provider), f.Verification, Leg(f.Outbound, f.Carrier, airports), Leg(f.Inbound, f.Carrier, airports), f.BookingUrl,
-            f.RetrievedAtUtc, FlightOffer.IsRiskyConnection(f.Tickets, f.Outbound, f.Inbound), f.Tickets ?? []);
+            ProviderLabel(f.Provider), f.Verification, Leg(f.Outbound, f.Carrier, airports), Leg(f.Inbound, f.Carrier, airports),
+            AviasalesLinks.WithPassengers(f.BookingUrl, travelers), f.RetrievedAtUtc, FlightOffer.IsRiskyConnection(f.Tickets, f.Outbound, f.Inbound),
+            (f.Tickets ?? []).Select(t => t with { BookingUrl = AviasalesLinks.WithPassengers(t.BookingUrl, travelers) }).ToList());
 
     private static AccommodationSummaryDto AccommodationSummary(TripPlanItem item, string planCurrency, StoredPlanTexts texts)
     {

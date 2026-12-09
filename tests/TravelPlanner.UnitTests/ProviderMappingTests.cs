@@ -80,7 +80,8 @@ public class ProviderMappingTests
         Assert.Null(offer.IncludedCheckedBags);
         Assert.Equal(new DateTime(2026, 11, 20, 5, 10, 0), offer.Outbound.DepartureLocal);
         Assert.Equal(1, offer.Inbound.Stops);
-        Assert.Equal("https://www.aviasales.com/search/TBS2011VIE24111?t=abc&marker=12345", offer.BookingUrl);
+        // Cached fares come with a one-passenger link: it opens for the whole party (2 adults).
+        Assert.Equal("https://www.aviasales.com/search/TBS2011VIE24112?t=abc&marker=12345", offer.BookingUrl);
         Assert.Equal("OS882", offer.Outbound.Segments.Single().FlightNumber);
     }
 

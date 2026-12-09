@@ -14,9 +14,10 @@ public sealed class GetFoundFlightsHandler(IApplicationDbContext db) : IRequestH
 {
     public async Task<IReadOnlyList<FoundFlightDto>> Handle(GetFoundFlightsQuery request, CancellationToken cancellationToken)
     {
-        var json = await db.TripSearches.AsNoTracking().Where(s => s.Id == request.Id).Select(s => s.FoundFlightsJson)
-                       .FirstOrDefaultAsync(cancellationToken)
-                   ?? throw new NotFoundException("resource.tripSearch", request.Id);
+        var search = await db.TripSearches.AsNoTracking().Where(s => s.Id == request.Id).Select(s => new { s.FoundFlightsJson, s.Travelers })
+                         .FirstOrDefaultAsync(cancellationToken)
+                     ?? throw new NotFoundException("resource.tripSearch", request.Id);
+        var json = search.FoundFlightsJson;
 
         List<FoundFlight> flights;
         try { flights = JsonSerializer.Deserialize<List<FoundFlight>>(json, AppJson.Options) ?? []; }
@@ -31,7 +32,7 @@ public sealed class GetFoundFlightsHandler(IApplicationDbContext db) : IRequestH
         return flights
             .Where(f => destinations.ContainsKey(f.DestinationId))
             .OrderBy(f => f.Price)
-            .Select(f => f.ToDto(destinations[f.DestinationId], airports))
+            .Select(f => f.ToDto(destinations[f.DestinationId], airports, search.Travelers))
             .ToList();
     }
 }

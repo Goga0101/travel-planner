@@ -116,7 +116,7 @@ public sealed class TravelpayoutsFlightOfferMapper(TravelpayoutsOptions options)
                 BaggageNote = T.Get("note.travelpayoutsBaggage"),
                 PriceExtrapolatedFromSinglePassenger = adults > 1,
                 ValidatingCarrier = airline.Length > 0 ? airline : null,
-                BookingUrl = BuildLink(t.Link),
+                BookingUrl = AviasalesLinks.WithPassengers(BuildLink(t.Link), adults),
                 SourceNote = T.Get("note.travelpayouts"),
                 Verification = VerificationStatus.Cached,
                 RetrievedAtUtc = FoundAt(t.FoundAt, t.Link, retrievedAtUtc),

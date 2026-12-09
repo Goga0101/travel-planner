@@ -215,7 +215,7 @@ public sealed partial class TravelpayoutsFlightProvider
             BaggageNote = T.Get("note.travelpayoutsBaggage"),
             PriceExtrapolatedFromSinglePassenger = request.Adults > 1,
             ValidatingCarrier = outbound0.Airline,
-            BookingUrl = _mapper.BuildLink(outbound0.Link),
+            BookingUrl = AviasalesLinks.WithPassengers(_mapper.BuildLink(outbound0.Link), request.Adults),
             SourceNote = selfTransfer ? T.Get("flight.selfTransfer", string.Join(", ", hubs)) + " " + T.Get("note.selfTransfer") : T.Get("note.selfTransfer"),
             Verification = VerificationStatus.Cached,
             // As old as its oldest fare: cached fares can be days old.
@@ -227,7 +227,7 @@ public sealed partial class TravelpayoutsFlightProvider
     private IEnumerable<FlightTicket> Tickets(IReadOnlyList<OneWayFare> fares, bool isReturn, TimeSpan endOffset, FlightWindowRequest request) =>
         fares.Select((f, i) => new FlightTicket(isReturn, f.From, f.To, f.Departure.DateTime,
             f.Arrival?.ToOffset(i + 1 < fares.Count ? fares[i + 1].Departure.Offset : endOffset).DateTime,
-            f.Transfers, f.Airline, f.Price * request.Adults, request.Currency.ToUpperInvariant(), _mapper.BuildLink(f.Link)));
+            f.Transfers, f.Airline, f.Price * request.Adults, request.Currency.ToUpperInvariant(), AviasalesLinks.WithPassengers(_mapper.BuildLink(f.Link), request.Adults)));
 
     private static FlightItinerary Itinerary(IReadOnlyList<OneWayFare> fares, TimeSpan endOffset)
     {

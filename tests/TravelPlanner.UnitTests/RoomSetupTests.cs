@@ -32,3 +32,20 @@ public sealed class RoomSetupTests
         Assert.Equal(new RoomSetup(1, 1), RoomSetup.For(0, rooms: 0, guests: 0));
     }
 }
+
+public sealed class AviasalesLinksTests
+{
+    [Theory]
+    [InlineData("https://www.aviasales.com/search/TBS1102IST15021?t=PC1&marker=7", 2, "https://www.aviasales.com/search/TBS1102IST15022?t=PC1&marker=7")]
+    [InlineData("https://www.aviasales.com/search/TBS1102IST15021", 4, "https://www.aviasales.com/search/TBS1102IST15024")]
+    [InlineData("https://www.aviasales.com/search/TBS1102IST1?t=x", 3, "https://www.aviasales.com/search/TBS1102IST3?t=x")]
+    [InlineData("https://www.aviasales.com/search/TBS1102IST15022?t=x", 1, "https://www.aviasales.com/search/TBS1102IST15021?t=x")]
+    [InlineData("https://www.booking.com/searchresults.html?group_adults=1", 3, "https://www.booking.com/searchresults.html?group_adults=1")]
+    public void Flight_Links_Open_For_The_Whole_Party(string url, int adults, string expected) =>
+        Assert.Equal(expected, TravelPlanner.Application.Common.AviasalesLinks.WithPassengers(url, adults));
+
+    [Fact]
+    public void Links_Inside_Stored_Json_Are_Rewritten_Too() =>
+        Assert.Equal("""{"bookingUrl":"https://www.aviasales.com/search/TBS1102IST2"}""",
+            TravelPlanner.Application.Common.AviasalesLinks.WithPassengers("""{"bookingUrl":"https://www.aviasales.com/search/TBS1102IST1"}""", 2));
+}

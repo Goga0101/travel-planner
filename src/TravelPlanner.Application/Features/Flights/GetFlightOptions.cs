@@ -65,7 +65,7 @@ public sealed class GetFlightOptionsHandler(
             var fares = await calendar.FaresOnAsync(origin, destination, request.Departure, currency, cancellationToken);
             var lookup = await AirportLookup.LoadAsync(db, fares.SelectMany(f => (f.Via ?? []).Append(f.From).Append(f.To)), cancellationToken);
             return new FlightOptionsDto(true, currency, request.Adults, fares.Take(MaxOptions)
-                .Select(f => new FlightOptionDto("OneWay", f.Price * request.Adults, f.Currency, OneWayLeg(f, lookup), null, f.BookingUrl, []))
+                .Select(f => new FlightOptionDto("OneWay", f.Price * request.Adults, f.Currency, OneWayLeg(f, lookup), null, AviasalesLinks.WithPassengers(f.BookingUrl, request.Adults), []))
                 .ToList(), searchUrl);
         }
 
@@ -93,7 +93,8 @@ public sealed class GetFlightOptionsHandler(
         {
             var kind = o.Tickets.Count == 0 ? "RoundTrip" : FlightTicket.IsSelfTransfer(o.Tickets) ? "SelfTransfer" : "TwoOneWays";
             return new FlightOptionDto(kind, o.TotalPrice, o.Currency, Named(DtoMapper.Leg(o.Outbound, o.ValidatingCarrier, airports)),
-                Named(DtoMapper.Leg(o.Inbound, o.ValidatingCarrier, airports)), o.BookingUrl, o.Tickets);
+                Named(DtoMapper.Leg(o.Inbound, o.ValidatingCarrier, airports)), AviasalesLinks.WithPassengers(o.BookingUrl, request.Adults),
+                o.Tickets.Select(t => t with { BookingUrl = AviasalesLinks.WithPassengers(t.BookingUrl, request.Adults) }).ToList());
         }).ToList(), searchUrl);
     }
 

@@ -59,7 +59,7 @@ public sealed class GetOutboundLinksHandler(IApplicationDbContext db, IOutboundL
         var links = new List<OutboundLinkDto>();
         foreach (var item in plan.Items.OrderBy(i => i.SortOrder))
         {
-            if (linkPolicy.Sanitize(item.BookingUrl) is { } booking)
+            if (linkPolicy.Sanitize(AviasalesLinks.WithPassengers(item.BookingUrl, plan.Travelers)) is { } booking)
                 links.Add(new OutboundLinkDto(item.Id, item.Type, item.Direction, T.Get("link.book", item.Title), item.ProviderName, booking, item.Verification, "Booking"));
 
             // Combined one-way tickets: every ticket is booked on its own.
@@ -67,7 +67,7 @@ public sealed class GetOutboundLinksHandler(IApplicationDbContext db, IOutboundL
             {
                 foreach (var ticket in flight.Tickets!)
                 {
-                    if (linkPolicy.Sanitize(ticket.BookingUrl) is { } url && links.All(l => l.Url != url))
+                    if (linkPolicy.Sanitize(AviasalesLinks.WithPassengers(ticket.BookingUrl, plan.Travelers)) is { } url && links.All(l => l.Url != url))
                         links.Add(new OutboundLinkDto(item.Id, item.Type, item.Direction, T.Get("link.bookTicket", ticket.From, ticket.To), item.ProviderName,
                             url, item.Verification, "Booking"));
                 }
