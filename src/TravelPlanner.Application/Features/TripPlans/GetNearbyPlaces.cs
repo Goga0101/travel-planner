@@ -9,7 +9,7 @@ using TravelPlanner.Domain.Enums;
 
 namespace TravelPlanner.Application.Features.TripPlans;
 
-public sealed record GetNearbyPlacesQuery(Guid Id) : IRequest<NearbyPlacesDto>;
+public sealed record GetNearbyPlacesQuery(Guid Id, int? Rooms = null, int? Guests = null) : IRequest<NearbyPlacesDto>;
 
 public sealed record NearbyAirportDto(string IataCode, string Name, double Latitude, double Longitude, string? OfficialWebsiteUrl);
 
@@ -84,13 +84,13 @@ public sealed class GetNearbyPlacesHandler(
         var snapshot = await source.FindAsync(new NearbyQuery(destination.Code, destination.Latitude, destination.Longitude,
             searchAirports.Select(a => new NearbyAirportPoint(a.IataCode, a.Latitude, a.Longitude)).ToList()), cancellationToken);
         var nearAirport = snapshot?.Airports.FirstOrDefault(a => string.Equals(a.Iata, airport?.IataCode, StringComparison.OrdinalIgnoreCase));
-        var rooms = Math.Max(1, (plan.Travelers + 1) / 2);
+        var (rooms, guests) = RoomSetup.For(plan.Travelers, request.Rooms, request.Guests);
         var lang = T.CurrentLanguage;
 
         NearbyHotelDto Hotel(NearbyHotel h)
         {
             var name = lang == T.English && !string.IsNullOrWhiteSpace(h.NameEn) ? h.NameEn! : h.Name;
-            var booking = bookingLinks.Build(h.Name, destination.City, plan.DepartureDate, plan.ReturnDate, plan.Travelers, rooms);
+            var booking = bookingLinks.Build(h.Name, destination.City, plan.DepartureDate, plan.ReturnDate, guests, rooms);
             return new NearbyHotelDto(
                 h.OsmId, name, h.Kind, h.Stars, h.Latitude, h.Longitude,
                 airport is null ? 0 : NearbyLinks.DistanceMeters(airport.Latitude, airport.Longitude, h.Latitude, h.Longitude),
@@ -123,7 +123,7 @@ public sealed class GetNearbyPlacesHandler(
             snapshot?.TaxiCompanies.Select(c => new TaxiCompanyDto(c.Name, c.Phone, NearbyLinks.CuratedHttps(c.Website))).ToList() ?? [],
             airport is null ? null : linkPolicy.Sanitize(NearbyLinks.TransitDirections(airport.Latitude, airport.Longitude, destination.Latitude, destination.Longitude)),
             airport is null ? null : linkPolicy.Sanitize(NearbyLinks.Uber(airport.Latitude, airport.Longitude, airport.IataCode, destination.Latitude, destination.Longitude, centreName)),
-            linkPolicy.Sanitize(bookingLinks.Build(destination.City, destination.Country, plan.DepartureDate, plan.ReturnDate, plan.Travelers, rooms)?.Url));
+            linkPolicy.Sanitize(bookingLinks.Build(destination.City, destination.Country, plan.DepartureDate, plan.ReturnDate, guests, rooms)?.Url));
     }
 }
 

@@ -3,9 +3,12 @@ import { TranslatePipe } from '../../core/i18n/translate.pipe';
 import { IconComponent } from '../../shared/icon.component';
 import { MoneyPipe } from '../../shared/pipes';
 
-/** The nightly rate a stay budget allows: the whole-stay amount spread over the nights (a nightly rate already covers all rooms). */
-export function nightlyAllowance(budget: number, perNight: boolean, nights: number, _rooms = 1): number {
-  return perNight ? budget : budget / Math.max(1, nights);
+/**
+ * The per-room nightly rate a stay budget allows (sites publish a rate per room): the amount for everyone, spread over
+ * the nights (unless it is already per night) and the rooms.
+ */
+export function nightlyAllowance(budget: number, perNight: boolean, nights: number, rooms = 1): number {
+  return (perNight ? budget : budget / Math.max(1, nights)) / Math.max(1, rooms);
 }
 
 /**
@@ -85,11 +88,11 @@ export function bookingWithMaxNightly(url: string, currency: string, maxNightly:
           } @else {
             <strong>{{ 'budget.noneFit' | t }}</strong> {{ 'budget.cheapest' | t: { amount: (cheapestStay() | money: currency()) } }}
           }
-          · {{ 'budget.perNight' | t: { amount: (allowance() | money: currency()) } }}
+          · {{ (rooms() > 1 ? 'budget.perRoomNight' : 'budget.perNight') | t: { amount: (allowance() | money: currency()) } }}
         </p>
         @if (searchUrl(); as url) {
           <a class="sb-link" [href]="bookingUrl(url)" target="_blank" rel="noopener noreferrer nofollow">
-            {{ 'budget.moreOnBooking' | t: { amount: (allowance() | money: currency()) } }} <app-icon name="external" [size]="13" />
+            {{ 'budget.moreOnBooking' | t: { amount: (allowance() * rooms() | money: currency()) } }} <app-icon name="external" [size]="13" />
             <span class="visually-hidden">{{ 'link.newTab' | t }}</span>
           </a>
         }
@@ -128,6 +131,7 @@ export class StayBudgetComponent {
   }
 
   protected bookingUrl(url: string): string {
-    return bookingWithMaxNightly(url, this.currency(), this.allowance());
+    // Booking.com filters on the night's price for all the rooms searched.
+    return bookingWithMaxNightly(url, this.currency(), this.allowance() * Math.max(1, this.rooms()));
   }
 }

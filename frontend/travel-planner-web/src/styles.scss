@@ -1949,3 +1949,8 @@ app-hotel-scene, app-route-hint { display: block; }
 
 /* "View all" destinations open below the four popular cards in the same section. */
 .dest-grid + .more-grid { margin-top: 1.25rem; }
+
+/* Room choice in "Where to stay": which rooms the hotel prices are searched for. */
+.room-choice { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.75rem; margin: 0.75rem 0; }
+.room-choice label { display: inline-flex; align-items: center; gap: 0.35rem; font-weight: 600; }
+.room-choice select { width: auto; min-height: 2.2rem; padding: 0.3rem 0.6rem; font-size: 0.9rem; }

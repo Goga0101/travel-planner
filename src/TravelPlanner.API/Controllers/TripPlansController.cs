@@ -62,8 +62,8 @@ public sealed class TripPlansController(ISender sender) : ControllerBase
     [HttpGet("{id:guid}/nearby")]
     [ProducesResponseType<NearbyPlacesDto>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
-    public Task<NearbyPlacesDto> GetNearby(Guid id, CancellationToken cancellationToken) =>
-        sender.Send(new GetNearbyPlacesQuery(id), cancellationToken);
+    public Task<NearbyPlacesDto> GetNearby(Guid id, [FromQuery] int? rooms, [FromQuery] int? guests, CancellationToken cancellationToken) =>
+        sender.Send(new GetNearbyPlacesQuery(id, rooms, guests), cancellationToken);
 
     /// <summary>
     /// Indicative hotel prices per night for the plan's dates (Booking.com and other agencies, via a price-comparison feed).
@@ -73,8 +73,9 @@ public sealed class TripPlansController(ISender sender) : ControllerBase
     [ProducesResponseType<HotelPricesDto>(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
-    public async Task<ActionResult<HotelPricesDto>> GetHotelPrices(Guid id, [FromQuery] decimal? maxNightly, CancellationToken cancellationToken) =>
-        await sender.Send(new GetHotelPricesQuery(id, maxNightly), cancellationToken) is { } prices ? prices : NoContent();
+    public async Task<ActionResult<HotelPricesDto>> GetHotelPrices(Guid id, [FromQuery] decimal? maxNightly, [FromQuery] int? rooms, [FromQuery] int? guests,
+        CancellationToken cancellationToken) =>
+        await sender.Send(new GetHotelPricesQuery(id, maxNightly, rooms, guests), cancellationToken) is { } prices ? prices : NoContent();
 
     /// <summary>
     /// A day-by-day itinerary for the chosen interests (comma separated: culture, museums, food, cafes, bars, nightlife, nature,
@@ -126,8 +127,9 @@ public sealed class TripPlansController(ISender sender) : ControllerBase
     [ProducesResponseType<IReadOnlyList<HotelSearchResultDto>>(StatusCodes.Status200OK)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
-    public Task<IReadOnlyList<HotelSearchResultDto>> SearchHotels(Guid id, [FromQuery] string q, CancellationToken cancellationToken) =>
-        sender.Send(new SearchHotelsQuery(id, q ?? ""), cancellationToken);
+    public Task<IReadOnlyList<HotelSearchResultDto>> SearchHotels(Guid id, [FromQuery] string q, [FromQuery] int? rooms, [FromQuery] int? guests,
+        CancellationToken cancellationToken) =>
+        sender.Send(new SearchHotelsQuery(id, q ?? "", rooms, guests), cancellationToken);
 
     /// <summary>
     /// Public-transport journeys between two stops of a planned day, leaving on the given date and local time (HH:mm),

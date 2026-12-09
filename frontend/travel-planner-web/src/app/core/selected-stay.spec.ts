@@ -25,7 +25,13 @@ describe('site prices', () => {
     lowestNightly: 90, typicalNightly: 120, estimatedStayFrom: 360, estimatedStayTypical: 480, estimatedTripTotal: 0, hotels }) as never;
 
   it('prefers the Booking.com price and names the site', () => {
-    expect(sitePrice(list([]), hotel({}) as never)).toEqual({ total: 400, nightly: 100, currency: 'EUR', source: 'Booking.com', retrievedAtUtc: '2026-11-02T10:00:00Z' });
+    expect(sitePrice(list([]), hotel({}) as never)).toEqual({ total: 400, nightly: 100, rooms: 1, currency: 'EUR', source: 'Booking.com', retrievedAtUtc: '2026-11-02T10:00:00Z' });
+  });
+
+  it('counts every room: sites publish a rate per room', () => {
+    const two = { ...(list([]) as object), rooms: 2 } as never;
+    expect(sitePrice(two, hotel({}) as never)).toMatchObject({ total: 800, nightly: 200, rooms: 2 });
+    expect(typicalPrice(two)).toMatchObject({ total: 960, nightly: 240 });
   });
 
   it('falls back to the cheapest site without Booking.com', () => {

@@ -40,12 +40,20 @@ import {
   LiveVehiclesDto,
   TaxiOptionsDto,
 } from './models';
+import { RoomSetupService } from './room-setup.service';
 
 const BASE = '/api/v1';
 
 @Injectable({ providedIn: 'root' })
 export class ApiService {
   private readonly http = inject(HttpClient);
+  private readonly roomSetups = inject(RoomSetupService);
+
+  /** The visitor's room choice for the plan (rooms + occupancy); nothing for the default double rooms. */
+  private withRooms(planId: string, params = new HttpParams()): HttpParams {
+    const setup = this.roomSetups.get(planId);
+    return setup ? params.set('rooms', setup.rooms).set('guests', setup.guests) : params;
+  }
 
   createTripSearch(command: CreateTripSearchCommand): Observable<CreateTripSearchResponse> {
     return this.http.post<CreateTripSearchResponse>(`${BASE}/trip-searches`, command);
@@ -139,13 +147,13 @@ export class ApiService {
   }
 
   getNearbyPlaces(id: string): Observable<NearbyPlacesDto> {
-    return this.http.get<NearbyPlacesDto>(`${BASE}/trip-plans/${encodeURIComponent(id)}/nearby`);
+    return this.http.get<NearbyPlacesDto>(`${BASE}/trip-plans/${encodeURIComponent(id)}/nearby`, { params: this.withRooms(id) });
   }
 
   /** Indicative hotel prices for the plan's dates; null when none are available (HTTP 204). */
   /** Hotels around the destination whose name contains the text (the visitor's own find). */
   searchHotels(planId: string, text: string): Observable<HotelSearchResultDto[]> {
-    return this.http.get<HotelSearchResultDto[]>(`${BASE}/trip-plans/${encodeURIComponent(planId)}/hotel-search`, { params: new HttpParams().set('q', text) });
+    return this.http.get<HotelSearchResultDto[]>(`${BASE}/trip-plans/${encodeURIComponent(planId)}/hotel-search`, { params: this.withRooms(planId, new HttpParams().set('q', text)) });
   }
 
   /** Recent guest reviews of the picked hotel; null when no review source is configured. */
@@ -160,7 +168,7 @@ export class ApiService {
 
   /** maxNightly: hotels within that nightly budget, searched among many more of the city's hotels. */
   getHotelPrices(id: string, maxNightly?: number): Observable<HotelPricesDto | null> {
-    const params = maxNightly ? new HttpParams().set('maxNightly', Math.floor(maxNightly)) : undefined;
+    const params = this.withRooms(id, maxNightly ? new HttpParams().set('maxNightly', Math.floor(maxNightly)) : undefined);
     return this.http
       .get<HotelPricesDto>(`${BASE}/trip-plans/${encodeURIComponent(id)}/hotel-prices`, { observe: 'response', params })
       .pipe(map((r) => (r.status === 204 ? null : r.body)));

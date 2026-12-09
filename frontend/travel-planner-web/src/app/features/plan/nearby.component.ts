@@ -8,7 +8,8 @@ import { I18nService } from '../../core/i18n/i18n.service';
 import { TranslatePipe } from '../../core/i18n/translate.pipe';
 import { HotelPriceDto, HotelPricesDto, NearbyPlacesDto, TransitMode, TripPlanSummaryDto } from '../../core/models';
 import { ErrorBannerComponent } from '../../shared/error-banner.component';
-import { SelectedStayService, StayPrice, sitePrice, typicalPrice } from '../../core/selected-stay.service';
+import { SelectedStayService, StayPrice, findPriced, sitePrice, typicalPrice } from '../../core/selected-stay.service';
+import { RoomOption, RoomSetupService, defaultRoomSetup, roomOptions, sameSetup } from '../../core/room-setup.service';
 import { IconComponent, IconName } from '../../shared/icon.component';
 import { DistancePipe, LocalDatePipe, MoneyPipe } from '../../shared/pipes';
 import { HotelFinderComponent } from './hotel-finder.component';
@@ -68,6 +69,31 @@ export class NearbyComponent {
   private readonly api = inject(ApiService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly i18n = inject(I18nService);
+  private readonly roomSetups = inject(RoomSetupService);
+
+  /** Room choices for the party (double rooms first) and the one in use; prices and booking links follow it. */
+  protected readonly roomOptions = computed(() => roomOptions(this.summary().travelers));
+  protected readonly roomChoice = computed(() => {
+    const chosen = this.roomSetups.all()[this.planId()] ?? defaultRoomSetup(this.summary().travelers);
+    return Math.max(0, this.roomOptions().findIndex((o) => sameSetup(o.setup, chosen)));
+  });
+
+  protected roomText(o: RoomOption): string {
+    const t = this.i18n.t.bind(this.i18n);
+    const rooms = t('unit.rooms', { count: o.setup.rooms });
+    return o.kind === 'larger'
+      ? `${t('rooms.larger')} · ${rooms}, ${t('rooms.places', { count: o.setup.guests })}`
+      : `${t(`rooms.${o.kind}`)} · ${rooms}, ${t('unit.guests', { count: o.setup.guests })}`;
+  }
+
+  /** Searches the hotels again for the chosen rooms (prices, the budget list and the booking links). */
+  protected chooseRooms(index: number): void {
+    const option = this.roomOptions()[index];
+    if (!option) return;
+    this.roomSetups.set(this.planId(), option.setup, this.summary().travelers);
+    this.load();
+    this.searchBudget(this.stayBudget(), this.budgetPerNight());
+  }
 
   protected readonly pageSize = 6;
   protected readonly data = signal<NearbyPlacesDto | null>(null);
@@ -99,7 +125,7 @@ export class NearbyComponent {
   });
   protected readonly cheapestStay = computed(() => {
     const hp = this.prices();
-    return hp?.hotels.length ? Math.min(...hp.hotels.map((h) => h.lowestNightly)) * hp.nights : 0;
+    return hp?.hotels.length ? Math.min(...hp.hotels.map((h) => h.lowestNightly)) * hp.nights * Math.max(1, hp.rooms) : 0;
   });
   protected readonly pricesLoading = signal(false);
   protected readonly showAll = signal(false);
@@ -161,6 +187,12 @@ export class NearbyComponent {
         next: (hp) => {
           this.prices.set(hp);
           this.pricesLoading.set(false);
+          // The picked hotel's price follows the rooms in use.
+          const stay = this.stays.get(this.planId());
+          if (hp && stay) {
+            const hotel = findPriced(hp, stay);
+            this.stays.setPrice(this.planId(), hotel ? sitePrice(hp, hotel) : stay.price?.typical || !stay.price ? typicalPrice(hp) : stay.price);
+          }
           if (hp?.hotels.length && this.area() === 'airport') this.area.set('prices');
         },
         error: () => this.pricesLoading.set(false),

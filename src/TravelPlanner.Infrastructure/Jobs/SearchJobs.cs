@@ -136,7 +136,7 @@ public sealed class TripSearchWorker(
                 .Distinct()
                 .ToListAsync(ct);
             await Task.WhenAll(stays.Select(x => prices.GetAsync(
-                new HotelPriceQuery(x.Code, x.DepartureDate, x.ReturnDate, x.Travelers, Math.Max(1, (x.Travelers + 1) / 2), x.Currency,
+                new HotelPriceQuery(x.Code, x.DepartureDate, x.ReturnDate, x.Travelers, TravelPlanner.Application.Features.TripPlans.RoomSetup.DefaultRooms(x.Travelers), x.Currency,
                     x.Latitude, x.Longitude), ct)));
         }
         catch (Exception ex) when (ex is not OperationCanceledException)

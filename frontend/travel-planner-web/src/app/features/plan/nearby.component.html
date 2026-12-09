@@ -15,6 +15,13 @@
                      [nights]="prices()?.nights ?? summary().nights" [rooms]="prices()?.rooms ?? 1" [remaining]="summary().remainingBudget"
                      [fitCount]="pricedHotels().length" [total]="prices()?.hotels?.length ?? 0" [cheapestStay]="cheapestStay()" [searching]="budgetLoading()"
                      [searchUrl]="d.hotelSearchUrl" />
+    <div class="room-choice">
+      <label for="room-choice"><app-icon name="bed" [size]="16" /> {{ 'rooms.label' | t }}</label>
+      <select id="room-choice" (change)="chooseRooms(+$any($event.target).value)">
+        @for (o of roomOptions(); track o.kind) { <option [value]="$index" [selected]="$index === roomChoice()">{{ roomText(o) }}</option> }
+      </select>
+      <span class="small muted">{{ 'rooms.hint' | t }}</span>
+    </div>
     <app-hotel-finder [planId]="planId()" (chosen)="stayChosen.emit()" />
     <app-hotel-scene />
 
@@ -52,10 +59,10 @@
                 <div class="price-box">
                   @if (ph.bookingComNightly !== undefined && ph.bookingComNightly !== null) {
                     <span class="small muted">Booking.com</span>
-                    <span class="price-main">{{ ph.bookingComNightly | money: hp.currency }} <span class="small muted">{{ 'card.perNight' | t }}</span></span>
+                    <span class="price-main">{{ ph.bookingComNightly | money: hp.currency }} <span class="small muted">{{ (hp.rooms > 1 ? 'card.perRoomNight' : 'card.perNight') | t }}</span></span>
                   } @else {
                     <span class="small muted">{{ ph.lowestAgency }}</span>
-                    <span class="price-main">{{ ph.lowestNightly | money: hp.currency }} <span class="small muted">{{ 'card.perNight' | t }}</span></span>
+                    <span class="price-main">{{ ph.lowestNightly | money: hp.currency }} <span class="small muted">{{ (hp.rooms > 1 ? 'card.perRoomNight' : 'card.perNight') | t }}</span></span>
                   }
                   <span class="small">{{ 'prices.stayTotal' | t: { amount: (ph.stayTotal | money: hp.currency), nights: ('unit.nights' | t: { count: hp.nights }) } }}</span>
                 </div>

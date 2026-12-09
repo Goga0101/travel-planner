@@ -76,7 +76,7 @@ import { FlightAlternativesComponent } from './flight-alternatives.component';
                 @if (a.verification === 'Unavailable') {
                   @if (prices(); as hp) {
                     @if (hp.bookingComNightlyMin !== undefined && hp.bookingComNightlyMin !== null) {
-                      <p class="price-hint"><strong>Booking.com: {{ hp.bookingComNightlyMin | money: hp.currency }} – {{ hp.bookingComNightlyMax | money: hp.currency }}</strong> {{ 'card.perNight' | t }}</p>
+                      <p class="price-hint"><strong>Booking.com: {{ hp.bookingComNightlyMin | money: hp.currency }} – {{ hp.bookingComNightlyMax | money: hp.currency }}</strong> {{ (hp.rooms > 1 ? 'card.perRoomNight' : 'card.perNight') | t }}</p>
                     } @else {
                       <p class="price-hint"><strong>{{ 'card.fromPerNight' | t: { amount: (hp.lowestNightly | money: hp.currency) } }}</strong></p>
                     }

@@ -4,8 +4,11 @@ using TravelPlanner.Application.Providers;
 
 namespace TravelPlanner.Application.Features.TripPlans;
 
-/// <summary>MaxNightly: only hotels whose cheapest nightly rate fits (searched among many more of the city's hotels).</summary>
-public sealed record GetHotelPricesQuery(Guid Id, decimal? MaxNightly = null) : IRequest<HotelPricesDto?>;
+/// <summary>
+/// MaxNightly: only hotels whose cheapest nightly rate fits (searched among many more of the city's hotels).
+/// Rooms/Guests: how the travellers share rooms (see <see cref="RoomSetup"/>); null = double rooms for the travellers.
+/// </summary>
+public sealed record GetHotelPricesQuery(Guid Id, decimal? MaxNightly = null, int? Rooms = null, int? Guests = null) : IRequest<HotelPricesDto?>;
 
 /// <summary>Url books with that agency: Booking.com directly (hotel and dates pre-filled), the others through the hotel's TripAdvisor page.</summary>
 public sealed record AgencyRateDto(string Code, string Name, decimal Nightly, string? Url, bool ViaTripAdvisor);
@@ -28,7 +31,8 @@ public sealed record HotelPriceDto(
     double? Longitude = null);
 
 /// <summary>
-/// Indicative prices per night for the plan's dates, guests and rooms. They are not added to the plan total;
+/// Indicative prices per room and night for the plan's dates, guests and rooms (booking sites publish a rate per room);
+/// the stay amounts cover every room. They are not added to the plan total;
 /// EstimatedTripTotal only shows what the trip could cost with a typical stay.
 /// </summary>
 public sealed record HotelPricesDto(
@@ -59,12 +63,12 @@ public sealed class GetHotelPricesHandler(
         var plan = await TripPlanLoader.LoadAsync(db, request.Id, tracking: false, cancellationToken)
                    ?? throw new NotFoundException("resource.tripPlan", request.Id);
         var destination = plan.Destination!;
-        var rooms = Math.Max(1, (plan.Travelers + 1) / 2);
+        var (rooms, guests) = RoomSetup.For(plan.Travelers, request.Rooms, request.Guests);
         var nights = plan.Nights;
         if (nights <= 0) return null;
 
         var result = await prices.GetAsync(
-            new HotelPriceQuery(destination.Code, plan.DepartureDate, plan.ReturnDate, plan.Travelers, rooms, plan.Currency,
+            new HotelPriceQuery(destination.Code, plan.DepartureDate, plan.ReturnDate, guests, rooms, plan.Currency,
                 destination.Latitude, destination.Longitude, request.MaxNightly is > 0 ? request.MaxNightly : null), cancellationToken);
         if (result is null || result.Hotels.Count == 0) return null;
         if (request.MaxNightly is > 0 and var max)
@@ -80,10 +84,10 @@ public sealed class GetHotelPricesHandler(
                 var lowest = h.Rates.MinBy(r => r.Nightly)!;
                 var booking = h.Rates.FirstOrDefault(r => r.Code == "BookingCom");
                 var hasGeo = h.Latitude is not null && h.Longitude is not null;
-                var pageUrl = NearbyLinks.TripAdvisorWithStay(h.PageUrl, plan.DepartureDate, plan.ReturnDate, plan.Travelers, rooms);
+                var pageUrl = NearbyLinks.TripAdvisorWithStay(h.PageUrl, plan.DepartureDate, plan.ReturnDate, guests, rooms);
                 // Only hotels with a Booking.com rate are sold there; a name search for any other hotel finds nothing.
                 var bookingUrl = booking is null ? null
-                    : linkPolicy.Sanitize(bookingLinks.Build(h.Name, destination.City, plan.DepartureDate, plan.ReturnDate, plan.Travelers, rooms)?.Url);
+                    : linkPolicy.Sanitize(bookingLinks.Build(h.Name, destination.City, plan.DepartureDate, plan.ReturnDate, guests, rooms)?.Url);
                 return new HotelPriceDto(
                     h.Name,
                     h.Rating,
@@ -92,7 +96,7 @@ public sealed class GetHotelPricesHandler(
                     booking?.Nightly,
                     lowest.Nightly,
                     lowest.Name,
-                    lowest.Nightly * nights,
+                    lowest.Nightly * nights * rooms,
                     h.Rates.Select(r => r.Code == "BookingCom" && bookingUrl is not null
                         ? new AgencyRateDto(r.Code, r.Name, r.Nightly, bookingUrl, false)
                         : new AgencyRateDto(r.Code, r.Name, r.Nightly, pageUrl, pageUrl is not null)).ToList(),
@@ -118,14 +122,14 @@ public sealed class GetHotelPricesHandler(
             result.RetrievedAtUtc,
             nights,
             rooms,
-            plan.Travelers,
+            guests,
             bookingRates.Count > 0 ? bookingRates.Min() : null,
             bookingRates.Count > 0 ? bookingRates.Max() : null,
             lowestNightly,
             typicalNightly,
-            lowestNightly * nights,
-            typicalNightly * nights,
-            plan.TotalEstimatedCost + typicalNightly * nights,
+            lowestNightly * nights * rooms,
+            typicalNightly * nights * rooms,
+            plan.TotalEstimatedCost + typicalNightly * nights * rooms,
             hotels);
     }
 

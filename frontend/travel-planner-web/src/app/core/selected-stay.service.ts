@@ -3,11 +3,13 @@ import { HotelPriceDto, HotelPricesDto } from './models';
 
 /**
  * Price of the picked hotel for the whole stay (all nights and rooms), as one booking site publishes it for the dates.
- * typical = the hotel had no price of its own, so the city's typical hotel price stands in.
+ * nightly = one night for all the rooms (sites publish a rate per room). typical = the hotel had no price of its own, so
+ * the city's typical hotel price stands in.
  */
 export interface StayPrice {
   total: number;
   nightly: number;
+  rooms?: number;
   currency: string;
   /** The site whose published price this is (Booking.com when it has one). */
   source?: string;
@@ -18,21 +20,25 @@ export interface StayPrice {
 
 const BOOKING_COM = 'BookingCom';
 
-function stayTotalOf(hp: HotelPricesDto, nightly: number): number {
-  return Math.round(nightly * hp.nights * 100) / 100;
+const roomsOf = (hp: HotelPricesDto): number => Math.max(1, hp.rooms);
+const round2 = (n: number): number => Math.round(n * 100) / 100;
+
+/** A per-room nightly rate for the whole stay: every night, every room. */
+function stayTotalOf(hp: HotelPricesDto, perRoomNightly: number): number {
+  return round2(perRoomNightly * hp.nights * roomsOf(hp));
 }
 
 /** The hotel's price on Booking.com when listed there, otherwise on the cheapest site, for the whole stay. */
 export function sitePrice(hp: HotelPricesDto, h: HotelPriceDto): StayPrice {
   const rate = h.rates.find((r) => r.code === BOOKING_COM) ?? h.rates.reduce((a, b) => (b.nightly < a.nightly ? b : a), h.rates[0]);
   const nightly = rate?.nightly ?? h.lowestNightly;
-  return { total: stayTotalOf(hp, nightly), nightly, currency: hp.currency, source: rate?.name ?? h.lowestAgency, retrievedAtUtc: hp.retrievedAtUtc };
+  return { total: stayTotalOf(hp, nightly), nightly: round2(nightly * roomsOf(hp)), rooms: roomsOf(hp), currency: hp.currency, source: rate?.name ?? h.lowestAgency, retrievedAtUtc: hp.retrievedAtUtc };
 }
 
 /** The city's typical hotel price for the stay, for a hotel without a price of its own. */
 export function typicalPrice(hp: HotelPricesDto): StayPrice | undefined {
   return hp.typicalNightly > 0
-    ? { total: stayTotalOf(hp, hp.typicalNightly), nightly: hp.typicalNightly, currency: hp.currency, retrievedAtUtc: hp.retrievedAtUtc, typical: true }
+    ? { total: stayTotalOf(hp, hp.typicalNightly), nightly: round2(hp.typicalNightly * roomsOf(hp)), rooms: roomsOf(hp), currency: hp.currency, retrievedAtUtc: hp.retrievedAtUtc, typical: true }
     : undefined;
 }
 
