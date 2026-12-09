@@ -116,6 +116,7 @@ public sealed class CreateTripSearchValidator : AbstractValidator<CreateTripSear
             RuleFor(x => x.Preferences!.MaxStops).InclusiveBetween(0, 3).WithMessage(_ => T.Get("val.maxStops"))
                 .When(x => x.Preferences!.MaxStops.HasValue);
             RuleFor(x => x.Preferences!.PreferredDepartureTime).IsInEnum().WithMessage(_ => T.Get("val.departureTime"));
+            RuleFor(x => x.Preferences!.FlightPriority).IsInEnum();
         });
     }
 }
@@ -138,7 +139,8 @@ public sealed class CreateTripSearchHandler(
             MaxStops = p?.MaxStops,
             PreferredDepartureTime = p?.PreferredDepartureTime ?? DepartureTimePreference.Any,
             IncludeDailyExpenseEstimates = p?.IncludeDailyExpenseEstimates ?? false,
-            AllowSelfTransfer = p?.AllowSelfTransfer ?? true
+            AllowSelfTransfer = p?.AllowSelfTransfer ?? true,
+            FlightPriority = p?.FlightPriority ?? FlightPriority.Balanced
         };
 
         var search = new TripSearch(request.OriginAirportIata, request.EarliestDeparture, request.LatestReturn, request.DurationDays,

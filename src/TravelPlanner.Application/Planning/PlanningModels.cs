@@ -22,7 +22,12 @@ public sealed record PlanningRequest(
     /// airport the destination does not list. Keyed lookups only; empty when unknown.
     /// </summary>
     public IReadOnlyList<Airport> CityAirports { get; init; } = [];
+
+    /// <summary>Plan this one flight (picked from a search's flights list) instead of searching for flights.</summary>
+    public FixedFlight? FixedFlight { get; init; }
 }
+
+public sealed record FixedFlight(Guid DestinationId, TravelDates Dates, FlightOffer Offer);
 
 public sealed record PlanningProgress(int Percent, string Message);
 
@@ -74,7 +79,33 @@ public sealed record FoundFlight(
     FlightItinerary Inbound,
     string? BookingUrl,
     DateTimeOffset RetrievedAtUtc,
-    IReadOnlyList<FlightTicket>? Tickets = null);
+    IReadOnlyList<FlightTicket>? Tickets = null,
+    string? Signature = null,
+    int? IncludedCheckedBags = null,
+    string? BaggageNote = null,
+    bool PriceExtrapolatedFromSinglePassenger = false,
+    string? SourceNote = null)
+{
+    /// <summary>The offer again, to plan it on its own (older searches stored no signature: one is made from the flights).</summary>
+    public FlightOffer ToOffer() => new()
+    {
+        Provider = Provider,
+        Signature = Signature ?? $"found|{Outbound.DepartureLocal:yyyyMMddHHmm}|{Inbound.DepartureLocal:yyyyMMddHHmm}|{Carrier}|{OriginalPrice}",
+        TotalPrice = OriginalPrice,
+        Currency = OriginalCurrency,
+        Outbound = Outbound,
+        Inbound = Inbound,
+        IncludedCheckedBags = IncludedCheckedBags,
+        BaggageNote = BaggageNote,
+        PriceExtrapolatedFromSinglePassenger = PriceExtrapolatedFromSinglePassenger,
+        ValidatingCarrier = Carrier,
+        BookingUrl = BookingUrl,
+        SourceNote = SourceNote,
+        Verification = Verification,
+        RetrievedAtUtc = RetrievedAtUtc,
+        Tickets = Tickets ?? []
+    };
+}
 
 /// <summary>Thread-safe collection of user-facing warnings; provider failures are aggregated, not repeated.</summary>
 internal sealed class WarningCollector

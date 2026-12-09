@@ -291,7 +291,7 @@ public sealed partial class TravelpayoutsFlightProvider(
     /// may the departure date (the API then returns its cheapest fares of any date).
     /// </summary>
     private async Task<ProviderResult<TravelpayoutsPricesResponse>> FetchAsync(string? origin, string? destination, string? departureAt, string? returnAt,
-        int? maxStops, string currency, int limit, CancellationToken cancellationToken)
+        int? maxStops, string currency, int limit, CancellationToken cancellationToken, bool uniqueDestinations = false)
     {
         var query = new Dictionary<string, string>
         {
@@ -299,7 +299,8 @@ public sealed partial class TravelpayoutsFlightProvider(
             ["direct"] = maxStops == 0 ? "true" : "false",
             ["currency"] = currency.ToLowerInvariant(),
             ["sorting"] = "price",
-            ["unique"] = "false",
+            // unique: the cheapest ticket per destination only ("from TBS to anywhere" then lists every place it flies to).
+            ["unique"] = uniqueDestinations ? "true" : "false",
             ["limit"] = Math.Clamp(limit, 1, MaxTicketsPerCall).ToString(CultureInfo.InvariantCulture)
         };
         if (departureAt is not null) query["departure_at"] = departureAt;

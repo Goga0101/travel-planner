@@ -32,7 +32,8 @@ public sealed record TripPreferencesDto(
     int? MaxStops,
     DepartureTimePreference PreferredDepartureTime,
     bool IncludeDailyExpenseEstimates,
-    bool AllowSelfTransfer = true);
+    bool AllowSelfTransfer = true,
+    FlightPriority FlightPriority = FlightPriority.Balanced);
 
 public sealed record DestinationRefDto(Guid Id, string Code, string City, string Country, string CountryCode);
 
@@ -91,7 +92,8 @@ public sealed record FoundFlightDto(
     string? BookingUrl,
     DateTimeOffset RetrievedAtUtc,
     bool SelfTransfer,
-    IReadOnlyList<FlightTicket> Tickets);
+    IReadOnlyList<FlightTicket> Tickets,
+    int Index = 0);
 
 public sealed record FlightSummaryDto(string Provider, decimal? Price, string? Currency, VerificationStatus Verification,
     FlightLegSummaryDto? Outbound, FlightLegSummaryDto? Inbound, int? IncludedCheckedBags, bool HasBookingLink, bool SelfTransfer);

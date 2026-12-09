@@ -67,6 +67,14 @@ public enum BudgetFitStatus
     Unknown = 3
 }
 
+/// <summary>What matters more in a flight: the price, the time on the way, or a balance of both.</summary>
+public enum FlightPriority
+{
+    Balanced = 0,
+    Cheapest = 1,
+    Fastest = 2
+}
+
 public enum DepartureTimePreference
 {
     Any = 0,

@@ -93,8 +93,11 @@ public sealed class TripPlanningEngine(
         var flightJobs = (from d in destinations from p in windowProviders select (Destination: d, Dates: (TravelDates?)null, Provider: (IFlightSearchProvider)p, SelfTransfer: false))
             .Concat(from d in destinations from p in selfTransferProviders select (Destination: d, Dates: (TravelDates?)null, Provider: (IFlightSearchProvider)p, SelfTransfer: true))
             .Concat(from d in destinations from c in searchedDates from p in dateProviders select (Destination: d, Dates: (TravelDates?)c, Provider: p, SelfTransfer: false))
+            .Where(_ => request.FixedFlight is null)
             .ToList();
         var flightResults = new ConcurrentDictionary<(Guid DestinationId, TravelDates Dates), ConcurrentBag<FlightOffer>>();
+        // A plan for one flight the traveller picked from the search's list: no new flight search.
+        if (request.FixedFlight is { } picked) flightResults[(picked.DestinationId, picked.Dates)] = [picked.Offer];
         var flightDone = 0;
 
         await Parallel.ForEachAsync(flightJobs, ParallelismFor(cancellationToken), async (job, ct) =>
@@ -134,6 +137,19 @@ public sealed class TripPlanningEngine(
             await Report(5 + 45 * done / flightJobs.Count, T.Get("progress.flights", done, flightJobs.Count));
         });
 
+        // Trips with very long waits between flights are dropped unless the traveller asked for the cheapest flights.
+        foreach (var group in flightResults.GroupBy(kv => kv.Key.DestinationId).ToList())
+        {
+            var kept = FlightPriorityRules.DropDetours(group.SelectMany(kv => kv.Value).ToList(), prefs.FlightPriority)
+                .ToHashSet(ReferenceEqualityComparer.Instance);
+            foreach (var kv in group)
+            {
+                var offers = kv.Value.Where(kept.Contains).ToList();
+                if (offers.Count == 0) flightResults.TryRemove(kv.Key, out _);
+                else flightResults[kv.Key] = new ConcurrentBag<FlightOffer>(offers);
+            }
+        }
+
         var allFlights = flightResults.Values.SelectMany(b => b).ToList();
         var stats = new PlanningStats(combos.Count, destinations.Count, flightJobs.Count, 0, 0);
         if (allFlights.Count == 0)
@@ -155,11 +171,10 @@ public sealed class TripPlanningEngine(
                 .Where(kv => kv.Key.DestinationId == destination.Id)
                 .Select(kv =>
                 {
-                    var priced = kv.Value
+                    // In the order the traveller's priority prefers (price, time or both); the budget still decides what fits.
+                    var priced = FlightPriorityRules.Order(kv.Value
                         .Select(f => (Flight: f, Price: conversion.TryConvert(f.TotalPrice, f.Currency, out var p) ? p : (decimal?)null))
-                        .Where(x => x.Price.HasValue)
-                        .OrderBy(x => x.Price)
-                        .ToList();
+                        .Where(x => x.Price.HasValue), prefs.FlightPriority);
                     if (priced.Count < kv.Value.Count)
                         warnings.Add(T.Get("warn.flightConversion", currency));
                     return (Dates: kv.Key.Dates, Priced: priced);
@@ -169,7 +184,7 @@ public sealed class TripPlanningEngine(
 
             foreach (var entry in perDate)
             {
-                var cheapest = entry.Priced[0];
+                var cheapest = entry.Priced.MinBy(x => x.Price);
                 if (cheapest.Price > request.Budget)
                     overBudgetFlights.Add((destination, entry.Dates, cheapest.Flight, cheapest.Price!.Value));
             }
@@ -263,7 +278,7 @@ public sealed class TripPlanningEngine(
         }
 
         foreach (var c in candidates) c.Budget = CalculateBudget(c, request, conversion, now);
-        ApplyScores(candidates, request.Budget);
+        ApplyScores(candidates, request.Budget, prefs.FlightPriority);
 
         var finalists = Diversify(candidates.Where(c => c.Budget.IsAffordable).OrderBy(c => Pin(c.Dates)).ThenByDescending(c => c.Score!.Score),
             caps.Plans * 2, caps.PlansPerDestination);
@@ -314,7 +329,7 @@ public sealed class TripPlanningEngine(
 
         // 7. Final ranking
         await Report(95, T.Get("progress.ranking"));
-        ApplyScores(finalists, request.Budget);
+        ApplyScores(finalists, request.Budget, prefs.FlightPriority);
         var affordable = finalists.Where(c => c.Budget.IsAffordable).OrderBy(c => Pin(c.Dates)).ThenByDescending(c => c.Score!.Score).ToList();
         var resultPlans = affordable.Count > 0
             ? Diversify(affordable, caps.Plans, caps.PlansPerDestination)
@@ -346,7 +361,8 @@ public sealed class TripPlanningEngine(
             .Take(_options.MaxFoundFlights)
             .Select(x => new FoundFlight(x.DestinationId, x.Dates.Departure, x.Dates.Return, Math.Round(x.Price!.Value, 2), currency,
                 x.Offer.TotalPrice, x.Offer.Currency, x.Price <= budget, x.Offer.Provider, x.Offer.Verification, x.Offer.ValidatingCarrier,
-                x.Offer.Outbound, x.Offer.Inbound, x.Offer.BookingUrl, x.Offer.RetrievedAtUtc, x.Offer.Tickets))
+                x.Offer.Outbound, x.Offer.Inbound, x.Offer.BookingUrl, x.Offer.RetrievedAtUtc, x.Offer.Tickets, x.Offer.Signature,
+                x.Offer.IncludedCheckedBags, x.Offer.BaggageNote, x.Offer.PriceExtrapolatedFromSinglePassenger, x.Offer.SourceNote))
             .ToList();
 
     private PlanCandidate BuildCandidate(Destination destination, TravelDates dates, FlightOffer flight, AccommodationOffer? accommodation,
@@ -383,10 +399,10 @@ public sealed class TripPlanningEngine(
         BudgetCalculator.Calculate(request.Budget, request.Currency, candidate.Drafts, conversion.Snapshot(),
             request.Preferences.IncludeDailyExpenseEstimates ? _budget.ContingencyPercent : 0m, now);
 
-    private void ApplyScores(List<PlanCandidate> candidates, decimal budget)
+    private void ApplyScores(List<PlanCandidate> candidates, decimal budget, FlightPriority priority)
     {
         var scores = PlanScorer.Score(candidates.Select(c => new ScoreInput(c.Budget.TotalEstimatedCost, budget, c.Flight, c.Accommodation,
-            c.TransferDuration, c.Budget.Fit == BudgetFitStatus.WithinBudgetIncomplete)).ToList(), _options.Ranking);
+            c.TransferDuration, c.Budget.Fit == BudgetFitStatus.WithinBudgetIncomplete)).ToList(), FlightPriorityRules.Weights(_options.Ranking, priority));
         for (var i = 0; i < candidates.Count; i++) candidates[i].Score = scores[i];
     }
 

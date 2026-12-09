@@ -29,10 +29,12 @@ public sealed class GetFoundFlightsHandler(IApplicationDbContext db) : IRequestH
         var airports = await AirportLookup.LoadAsync(db,
             flights.SelectMany(f => AirportLookup.CodesOf(f.Outbound).Concat(AirportLookup.CodesOf(f.Inbound))), cancellationToken);
 
+        // Index = place in the stored list, to plan one flight on its own (PlanFoundFlightCommand).
         return flights
-            .Where(f => destinations.ContainsKey(f.DestinationId))
-            .OrderBy(f => f.Price)
-            .Select(f => f.ToDto(destinations[f.DestinationId], airports, search.Travelers))
+            .Select((f, i) => (Flight: f, Index: i))
+            .Where(x => destinations.ContainsKey(x.Flight.DestinationId))
+            .OrderBy(x => x.Flight.Price)
+            .Select(x => x.Flight.ToDto(destinations[x.Flight.DestinationId], airports, search.Travelers, x.Index))
             .ToList();
     }
 }

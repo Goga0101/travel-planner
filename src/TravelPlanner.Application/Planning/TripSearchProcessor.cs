@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using TravelPlanner.Application.Common;
+using TravelPlanner.Application.Providers;
 using TravelPlanner.Domain.Entities;
 using TravelPlanner.Domain.Enums;
 
@@ -11,12 +12,33 @@ namespace TravelPlanner.Application.Planning;
 public sealed class TripSearchProcessor(
     IApplicationDbContext db,
     TripPlanningEngine engine,
+    IFlightCalendarSource fares,
     ISearchProgressReporter progressReporter,
     IOutboundLinkPolicy linkPolicy,
     IOptions<PlanningOptions> options,
     TimeProvider timeProvider,
     ILogger<TripSearchProcessor> logger)
 {
+    /// <summary>Cheapest known one-way fares from the origin in the trip's months; empty when the fare source has none or fails.</summary>
+    private async Task<IReadOnlyDictionary<string, decimal>> CheapFaresAsync(Airport origin, TripSearch search, CancellationToken cancellationToken)
+    {
+        if (!fares.IsAvailable) return new Dictionary<string, decimal>();
+        var merged = new Dictionary<string, decimal>(StringComparer.OrdinalIgnoreCase);
+        try
+        {
+            foreach (var month in AutoDestinations.Months(search.EarliestDeparture, search.LatestReturn))
+            {
+                foreach (var (code, price) in await fares.CheapestDestinationsAsync(origin.IataCode, month, search.BudgetCurrency, cancellationToken))
+                    if (!merged.TryGetValue(code, out var known) || price < known) merged[code] = price;
+            }
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.LogWarning(ex, "Cheap destination fares from {Origin} are unavailable; using popularity", origin.IataCode);
+        }
+        return merged;
+    }
+
     public async Task ProcessAsync(Guid tripSearchId, CancellationToken cancellationToken)
     {
         var search = await db.TripSearches
@@ -53,11 +75,11 @@ public sealed class TripSearchProcessor(
                 var continents = search.Continents;
                 var automatic = query.Where(d => d.IsCatalog);
                 if (continents.Count > 0) automatic = automatic.Where(d => continents.Contains(d.Region));
-                destinations = await automatic
+                var catalog = await automatic
                     .Where(d => origin.DestinationId == null || d.Id != origin.DestinationId)
-                    .OrderByDescending(d => d.Popularity).ThenBy(d => d.City)
-                    .Take(options.Value.MaxAutoDestinations)
                     .ToListAsync(cancellationToken);
+                destinations = AutoDestinations.Pick(catalog, await CheapFaresAsync(origin, search, cancellationToken),
+                    options.Value.MaxAutoDestinations, search.BudgetAmount, search.Travelers);
             }
 
             // Towns without an airport fly to their gateway airports (untracked destinations, so nothing is saved).

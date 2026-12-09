@@ -196,6 +196,18 @@
     </div>
 
     <div formGroupName="preferences">
+      <div class="priority-choice">
+        <span class="label" id="priority-label"><app-icon name="plane" [size]="16" /> {{ 'priority.label' | t }}</span>
+        <div class="priority-options" role="radiogroup" aria-labelledby="priority-label">
+          @for (p of priorities; track p) {
+            <label class="seg-option" [class.active]="formValue().preferences?.flightPriority === p">
+              <input type="radio" formControlName="flightPriority" [value]="p" class="visually-hidden" />
+              <strong>{{ priorityKey(p) | t }}</strong>
+              <span class="small muted">{{ priorityHintKey(p) | t }}</span>
+            </label>
+          }
+        </div>
+      </div>
       <details class="preferences">
         <summary><app-icon name="sliders" [size]="18" /> {{ 'search.preferences' | t }}</summary>
         <div class="grid grid-3">

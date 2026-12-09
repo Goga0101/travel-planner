@@ -8,6 +8,31 @@ public sealed partial class TravelpayoutsFlightProvider : IFlightCalendarSource
 {
     public bool IsAvailable => true;
 
+    public async Task<IReadOnlyDictionary<string, decimal>> CheapestDestinationsAsync(string origin, string month, string currency, CancellationToken cancellationToken)
+    {
+        var key = $"tp-places|{origin}|{month}|{currency}";
+        if (cache.TryGetValue(key, out IReadOnlyDictionary<string, decimal>? known) && known is not null) return known;
+        await Throttle.WaitAsync(cancellationToken);
+        try
+        {
+            // One cheapest ticket per destination: every place the origin has fares to that month.
+            var result = await FetchAsync(origin, null, month, null, null, currency, 1000, cancellationToken, uniqueDestinations: true);
+            if (!result.Succeeded) return new Dictionary<string, decimal>();
+            var cheapest = new Dictionary<string, decimal>(StringComparer.OrdinalIgnoreCase);
+            foreach (var t in result.Data!.Data.Where(t => t.Price > 0))
+            {
+                foreach (var code in new[] { t.Destination, t.DestinationAirport }.Where(c => !string.IsNullOrEmpty(c)))
+                    if (!cheapest.TryGetValue(code!, out var price) || t.Price < price) cheapest[code!] = t.Price;
+            }
+            cache.Set(key, (IReadOnlyDictionary<string, decimal>)cheapest, FareCacheTtl);
+            return cheapest;
+        }
+        finally
+        {
+            Throttle.Release();
+        }
+    }
+
     public async Task<bool> HasFaresAsync(string origin, string destination, string currency, CancellationToken cancellationToken)
     {
         var key = $"tp-any|{origin}|{destination}|{currency}";

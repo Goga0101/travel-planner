@@ -766,6 +766,9 @@ namespace TravelPlanner.Infrastructure.Persistence.Migrations
 
                             b1.Property<bool>("AllowSelfTransfer");
 
+                            b1.Property<string>("FlightPriority")
+                                .IsRequired();
+
                             b1.Property<bool>("IncludeCheckedBaggage");
 
                             b1.Property<bool>("IncludeDailyExpenseEstimates");

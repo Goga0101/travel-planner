@@ -365,6 +365,311 @@
       "translations": { "ka": { "city": "კეიპტაუნი", "country": "სამხრეთ აფრიკა", "description": "მაგიდის მთა, პლაჟები და ღვინის მხარე." } },
       "airports": [ { "iata": "CPT", "name": "Cape Town International Airport", "latitude": -33.96891, "longitude": 18.59649, "isDepartureOption": false } ],
       "transportLinks": []
+    },
+    {
+      "code": "antalya", "city": "Antalya", "country": "Turkey", "countryCode": "TR", "latitude": 36.8969, "longitude": 30.7133, "popularity": 81, "tripAdvisorGeoKey": "g297962",
+      "description": "Turquoise sea, all-inclusive resorts and the old Kaleiçi quarter.",
+      "translations": { "ka": { "city": "ანტალია", "country": "თურქეთი", "description": "ფირუზისფერი ზღვა, ყველაფრის ჩათვლით სასტუმროები და ძველი კალეიჩის უბანი." } },
+      "airports": [ { "iata": "AYT", "name": "Antalya Airport", "latitude": 36.8987, "longitude": 30.8005, "isDepartureOption": true,
+        "nameTranslations": { "ka": "ანტალიის აეროპორტი" } } ],
+      "transportLinks": []
+    },
+    {
+      "code": "dubrovnik", "city": "Dubrovnik", "country": "Croatia", "countryCode": "HR", "latitude": 42.6507, "longitude": 18.0944, "popularity": 68, "tripAdvisorGeoKey": "g295371",
+      "description": "Medieval city walls above the Adriatic.",
+      "translations": { "ka": { "city": "დუბროვნიკი", "country": "ხორვატია", "description": "შუასაუკუნეების ციხე-გალავანი ადრიატიკის ზღვის თავზე." } },
+      "airports": [ { "iata": "DBV", "name": "Dubrovnik Airport", "latitude": 42.5614, "longitude": 18.2682, "officialWebsiteUrl": "https://www.airport-dubrovnik.hr", "isDepartureOption": true,
+        "nameTranslations": { "ka": "დუბროვნიკის აეროპორტი" } } ],
+      "transportLinks": [ { "kind": "PublicTransport", "name": "Libertas – Dubrovnik public transport (official)", "url": "https://www.libertasdubrovnik.hr", "isVerified": true, "verifiedOn": "2026-12-09",
+        "nameTranslations": { "ka": "Libertas – დუბროვნიკის საზოგადოებრივი ტრანსპორტი (ოფიციალური)" } } ]
+    },
+    {
+      "code": "split", "city": "Split", "country": "Croatia", "countryCode": "HR", "latitude": 43.5081, "longitude": 16.4402, "popularity": 64, "tripAdvisorGeoKey": "g295370",
+      "description": "Diocletian's Palace and ferries to the Dalmatian islands.",
+      "translations": { "ka": { "city": "სპლიტი", "country": "ხორვატია", "description": "დიოკლეტიანეს სასახლე და ბორნები დალმაციის კუნძულებზე." } },
+      "airports": [ { "iata": "SPU", "name": "Split Airport", "latitude": 43.5389, "longitude": 16.298, "officialWebsiteUrl": "https://www.split-airport.hr", "isDepartureOption": true,
+        "nameTranslations": { "ka": "სპლიტის აეროპორტი" } } ],
+      "transportLinks": [ { "kind": "PublicTransport", "name": "Promet Split – public transport (official)", "url": "https://www.promet-split.hr", "isVerified": true, "verifiedOn": "2026-12-09",
+        "nameTranslations": { "ka": "Promet Split – საზოგადოებრივი ტრანსპორტი (ოფიციალური)" } } ]
+    },
+    {
+      "code": "nice", "city": "Nice", "country": "France", "countryCode": "FR", "latitude": 43.7102, "longitude": 7.262, "popularity": 75, "tripAdvisorGeoKey": "g187234",
+      "description": "The Promenade des Anglais and the French Riviera.",
+      "translations": { "ka": { "city": "ნიცა", "country": "საფრანგეთი", "description": "ინგლისელთა პრომენადი და საფრანგეთის რივიერა." } },
+      "airports": [ { "iata": "NCE", "name": "Nice Côte d'Azur Airport", "latitude": 43.6584, "longitude": 7.2159, "officialWebsiteUrl": "https://www.nice.aeroport.fr", "isDepartureOption": true,
+        "nameTranslations": { "ka": "ნიცა-კოტ-დ'აზურის აეროპორტი" } } ],
+      "transportLinks": [ { "kind": "PublicTransport", "name": "Lignes d'Azur – Nice public transport (official)", "url": "https://www.lignesdazur.com", "isVerified": true, "verifiedOn": "2026-12-09",
+        "nameTranslations": { "ka": "Lignes d'Azur – ნიცის საზოგადოებრივი ტრანსპორტი (ოფიციალური)" } } ]
+    },
+    {
+      "code": "naples", "city": "Naples", "country": "Italy", "countryCode": "IT", "latitude": 40.8518, "longitude": 14.2681, "popularity": 72, "tripAdvisorGeoKey": "g187785",
+      "description": "Pizza, Vesuvius and day trips to Pompeii and the Amalfi Coast.",
+      "translations": { "ka": { "city": "ნეაპოლი", "country": "იტალია", "description": "პიცა, ვეზუვი და ექსკურსიები პომპეისა და ამალფის სანაპიროზე." } },
+      "airports": [ { "iata": "NAP", "name": "Naples International Airport", "latitude": 40.886, "longitude": 14.2908, "officialWebsiteUrl": "https://www.aeroportodinapoli.it", "isDepartureOption": true,
+        "nameTranslations": { "ka": "ნეაპოლის საერთაშორისო აეროპორტი" } } ],
+      "transportLinks": [ { "kind": "PublicTransport", "name": "ANM – Naples public transport (official)", "url": "https://www.anm.it", "isVerified": true, "verifiedOn": "2026-12-09",
+        "nameTranslations": { "ka": "ANM – ნეაპოლის საზოგადოებრივი ტრანსპორტი (ოფიციალური)" } } ]
+    },
+    {
+      "code": "florence", "city": "Florence", "country": "Italy", "countryCode": "IT", "latitude": 43.7696, "longitude": 11.2558, "popularity": 78, "tripAdvisorGeoKey": "g187895",
+      "description": "Renaissance art, the Duomo and Tuscan cuisine.",
+      "translations": { "ka": { "city": "ფლორენცია", "country": "იტალია", "description": "რენესანსის ხელოვნება, დუომო და ტოსკანური სამზარეულო." } },
+      "airports": [ { "iata": "FLR", "name": "Florence Airport, Peretola", "latitude": 43.81, "longitude": 11.2051, "officialWebsiteUrl": "https://www.aeroporto.firenze.it", "isDepartureOption": true,
+        "nameTranslations": { "ka": "ფლორენციის აეროპორტი" } } ],
+      "transportLinks": []
+    },
+    {
+      "code": "porto", "city": "Porto", "country": "Portugal", "countryCode": "PT", "latitude": 41.1579, "longitude": -8.6291, "popularity": 74, "tripAdvisorGeoKey": "g189180",
+      "description": "Port wine cellars and the riverside Ribeira.",
+      "translations": { "ka": { "city": "პორტო", "country": "პორტუგალია", "description": "პორტვეინის მარნები და მდინარისპირა რიბეირა." } },
+      "airports": [ { "iata": "OPO", "name": "Francisco Sá Carneiro Airport", "latitude": 41.2481, "longitude": -8.6814, "isDepartureOption": true,
+        "nameTranslations": { "ka": "ფრანსისკო სა კარნეირუს აეროპორტი" } } ],
+      "transportLinks": [ { "kind": "PublicTransport", "name": "Metro do Porto (official)", "url": "https://www.metrodoporto.pt", "isVerified": true, "verifiedOn": "2026-12-09",
+        "nameTranslations": { "ka": "პორტოს მეტრო (ოფიციალური)" } } ]
+    },
+    {
+      "code": "seville", "city": "Seville", "country": "Spain", "countryCode": "ES", "latitude": 37.3891, "longitude": -5.9845, "popularity": 71, "tripAdvisorGeoKey": "g187443",
+      "description": "The Alcázar, flamenco and Andalusian tapas.",
+      "translations": { "ka": { "city": "სევილია", "country": "ესპანეთი", "description": "ალკასარი, ფლამენკო და ანდალუსიური ტაპასი." } },
+      "airports": [ { "iata": "SVQ", "name": "Seville Airport", "latitude": 37.418, "longitude": -5.8931, "officialWebsiteUrl": "https://www.aena.es", "isDepartureOption": true,
+        "nameTranslations": { "ka": "სევილიის აეროპორტი" } } ],
+      "transportLinks": [ { "kind": "PublicTransport", "name": "TUSSAM – Seville city buses (official)", "url": "https://www.tussam.es", "isVerified": true, "verifiedOn": "2026-12-09",
+        "nameTranslations": { "ka": "TUSSAM – სევილიის ქალაქის ავტობუსები (ოფიციალური)" } } ]
+    },
+    {
+      "code": "valencia", "city": "Valencia", "country": "Spain", "countryCode": "ES", "latitude": 39.4699, "longitude": -0.3763, "popularity": 69, "tripAdvisorGeoKey": "g187529",
+      "description": "The City of Arts and Sciences, beaches and paella.",
+      "translations": { "ka": { "city": "ვალენსია", "country": "ესპანეთი", "description": "ხელოვნებისა და მეცნიერების ქალაქი, პლაჟები და პაელია." } },
+      "airports": [ { "iata": "VLC", "name": "Valencia Airport", "latitude": 39.4893, "longitude": -0.4816, "officialWebsiteUrl": "https://www.aena.es", "isDepartureOption": true,
+        "nameTranslations": { "ka": "ვალენსიის აეროპორტი" } } ],
+      "transportLinks": [ { "kind": "PublicTransport", "name": "Metrovalencia (official)", "url": "https://www.metrovalencia.es", "isVerified": true, "verifiedOn": "2026-12-09",
+        "nameTranslations": { "ka": "ვალენსიის მეტრო (ოფიციალური)" } } ]
+    },
+    {
+      "code": "malaga", "city": "Malaga", "country": "Spain", "countryCode": "ES", "latitude": 36.7213, "longitude": -4.4214, "popularity": 67, "tripAdvisorGeoKey": "g187438",
+      "description": "Costa del Sol beaches and Picasso's birthplace.",
+      "translations": { "ka": { "city": "მალაგა", "country": "ესპანეთი", "description": "კოსტა-დელ-სოლის პლაჟები და პიკასოს მშობლიური ქალაქი." } },
+      "airports": [ { "iata": "AGP", "name": "Málaga-Costa del Sol Airport", "latitude": 36.6749, "longitude": -4.4991, "officialWebsiteUrl": "https://www.aena.es", "isDepartureOption": true,
+        "nameTranslations": { "ka": "მალაგა-კოსტა-დელ-სოლის აეროპორტი" } } ],
+      "transportLinks": [ { "kind": "PublicTransport", "name": "EMT Málaga – city buses (official)", "url": "https://www.emtmalaga.es", "isVerified": true, "verifiedOn": "2026-12-09",
+        "nameTranslations": { "ka": "EMT – მალაგის ქალაქის ავტობუსები (ოფიციალური)" } } ]
+    },
+    {
+      "code": "palmademallorca", "city": "Palma de Mallorca", "country": "Spain", "countryCode": "ES", "latitude": 39.5696, "longitude": 2.6502, "popularity": 66, "tripAdvisorGeoKey": "g187463",
+      "description": "A Gothic cathedral and Balearic beaches.",
+      "translations": { "ka": { "city": "პალმა დე მალიორკა", "country": "ესპანეთი", "description": "გოთიკური ტაძარი და ბალეარის კუნძულების პლაჟები." } },
+      "airports": [ { "iata": "PMI", "name": "Palma de Mallorca Airport", "latitude": 39.5517, "longitude": 2.7388, "officialWebsiteUrl": "https://www.aena.es", "isDepartureOption": true,
+        "nameTranslations": { "ka": "პალმა დე მალიორკის აეროპორტი" } } ],
+      "transportLinks": [ { "kind": "PublicTransport", "name": "EMT Palma – city buses (official)", "url": "https://www.emtpalma.cat", "isVerified": true, "verifiedOn": "2026-12-09",
+        "nameTranslations": { "ka": "EMT – პალმის ქალაქის ავტობუსები (ოფიციალური)" } } ]
+    },
+    {
+      "code": "malta", "city": "Malta", "country": "Malta", "countryCode": "MT", "latitude": 35.8989, "longitude": 14.5146, "popularity": 66, "tripAdvisorGeoKey": "g190320",
+      "description": "Valletta's baroque streets and clear Mediterranean bays.",
+      "translations": { "ka": { "city": "მალტა", "country": "მალტა", "description": "ვალეტის ბაროკოს ქუჩები და ხმელთაშუა ზღვის გამჭვირვალე ყურეები." } },
+      "airports": [ { "iata": "MLA", "name": "Malta International Airport", "latitude": 35.8575, "longitude": 14.4775, "officialWebsiteUrl": "https://www.maltairport.com", "isDepartureOption": true,
+        "nameTranslations": { "ka": "მალტის საერთაშორისო აეროპორტი" } } ],
+      "transportLinks": [ { "kind": "PublicTransport", "name": "Malta Public Transport (official)", "url": "https://www.publictransport.com.mt", "isVerified": true, "verifiedOn": "2026-12-09",
+        "nameTranslations": { "ka": "მალტის საზოგადოებრივი ტრანსპორტი (ოფიციალური)" } } ]
+    },
+    {
+      "code": "santorini", "city": "Santorini", "country": "Greece", "countryCode": "GR", "latitude": 36.4166, "longitude": 25.4318, "popularity": 77, "tripAdvisorGeoKey": "g189433",
+      "description": "White villages on the caldera and famous sunsets.",
+      "translations": { "ka": { "city": "სანტორინი", "country": "საბერძნეთი", "description": "თეთრი სოფლები კალდერაზე და ცნობილი მზის ჩასვლები." } },
+      "airports": [ { "iata": "JTR", "name": "Santorini (Thira) International Airport", "latitude": 36.3992, "longitude": 25.4793, "officialWebsiteUrl": "https://www.fraport-greece.com", "isDepartureOption": true,
+        "nameTranslations": { "ka": "სანტორინის (თირას) საერთაშორისო აეროპორტი" } } ],
+      "transportLinks": []
+    },
+    {
+      "code": "heraklion", "city": "Heraklion", "country": "Greece", "countryCode": "GR", "latitude": 35.3387, "longitude": 25.1442, "popularity": 63, "tripAdvisorGeoKey": "g189417",
+      "description": "The gateway to Crete and the Palace of Knossos.",
+      "translations": { "ka": { "city": "ჰერაკლიონი", "country": "საბერძნეთი", "description": "კრეტის კარიბჭე და კნოსოსის სასახლე." } },
+      "airports": [ { "iata": "HER", "name": "Heraklion International Airport Nikos Kazantzakis", "latitude": 35.3397, "longitude": 25.1803, "isDepartureOption": true,
+        "nameTranslations": { "ka": "ჰერაკლიონის საერთაშორისო აეროპორტი" } } ],
+      "transportLinks": []
+    },
+    {
+      "code": "rhodes", "city": "Rhodes", "country": "Greece", "countryCode": "GR", "latitude": 36.4349, "longitude": 28.2176, "popularity": 64, "tripAdvisorGeoKey": "g189449",
+      "description": "A medieval old town and sunny island beaches.",
+      "translations": { "ka": { "city": "როდოსი", "country": "საბერძნეთი", "description": "შუასაუკუნეების ძველი ქალაქი და მზიანი კუნძულის პლაჟები." } },
+      "airports": [ { "iata": "RHO", "name": "Rhodes International Airport Diagoras", "latitude": 36.4054, "longitude": 28.0862, "officialWebsiteUrl": "https://www.fraport-greece.com", "isDepartureOption": true,
+        "nameTranslations": { "ka": "როდოსის საერთაშორისო აეროპორტი" } } ],
+      "transportLinks": []
+    },
+    {
+      "code": "thessaloniki", "city": "Thessaloniki", "country": "Greece", "countryCode": "GR", "latitude": 40.6401, "longitude": 22.9444, "popularity": 63, "tripAdvisorGeoKey": "g189473",
+      "description": "The White Tower, Byzantine churches and a lively seafront.",
+      "translations": { "ka": { "city": "სალონიკი", "country": "საბერძნეთი", "description": "თეთრი კოშკი, ბიზანტიური ეკლესიები და ცოცხალი სანაპირო." } },
+      "airports": [ { "iata": "SKG", "name": "Thessaloniki Airport Makedonia", "latitude": 40.5197, "longitude": 22.9709, "officialWebsiteUrl": "https://www.fraport-greece.com", "isDepartureOption": true,
+        "nameTranslations": { "ka": "სალონიკის აეროპორტი „მაკედონია“" } } ],
+      "transportLinks": [ { "kind": "PublicTransport", "name": "OASTH – Thessaloniki city buses (official)", "url": "https://oasth.gr", "isVerified": true, "verifiedOn": "2026-12-09",
+        "nameTranslations": { "ka": "OASTH – სალონიკის ქალაქის ავტობუსები (ოფიციალური)" } } ]
+    },
+    {
+      "code": "bodrum", "city": "Bodrum", "country": "Turkey", "countryCode": "TR", "latitude": 37.0344, "longitude": 27.4305, "popularity": 70, "tripAdvisorGeoKey": "g298658",
+      "description": "An Aegean marina, castle and beach clubs.",
+      "translations": { "ka": { "city": "ბოდრუმი", "country": "თურქეთი", "description": "ეგეოსის მარინა, ციხე და პლაჟის კლუბები." } },
+      "airports": [ { "iata": "BJV", "name": "Milas-Bodrum Airport", "latitude": 37.2506, "longitude": 27.6643, "isDepartureOption": true,
+        "nameTranslations": { "ka": "მილას-ბოდრუმის აეროპორტი" } } ],
+      "transportLinks": []
+    },
+    {
+      "code": "sharmelsheikh", "city": "Sharm el-Sheikh", "country": "Egypt", "countryCode": "EG", "region": "Africa", "latitude": 27.9158, "longitude": 34.33, "popularity": 72, "tripAdvisorGeoKey": "g297555",
+      "description": "Red Sea coral reefs and beach resorts.",
+      "translations": { "ka": { "city": "შარმ-ელ-შეიხი", "country": "ეგვიპტე", "description": "წითელი ზღვის მარჯნის რიფები და საკურორტო სასტუმროები." } },
+      "airports": [ { "iata": "SSH", "name": "Sharm El Sheikh International Airport", "latitude": 27.9773, "longitude": 34.395, "isDepartureOption": true,
+        "nameTranslations": { "ka": "შარმ-ელ-შეიხის საერთაშორისო აეროპორტი" } } ],
+      "transportLinks": []
+    },
+    {
+      "code": "hurghada", "city": "Hurghada", "country": "Egypt", "countryCode": "EG", "region": "Africa", "latitude": 27.2579, "longitude": 33.8116, "popularity": 70, "tripAdvisorGeoKey": "g297549",
+      "description": "Red Sea diving and all-inclusive resorts.",
+      "translations": { "ka": { "city": "ჰურგადა", "country": "ეგვიპტე", "description": "წითელ ზღვაში ყვინთვა და ყველაფრის ჩათვლით სასტუმროები." } },
+      "airports": [ { "iata": "HRG", "name": "Hurghada International Airport", "latitude": 27.1783, "longitude": 33.7994, "isDepartureOption": true,
+        "nameTranslations": { "ka": "ჰურგადის საერთაშორისო აეროპორტი" } } ],
+      "transportLinks": []
+    },
+    {
+      "code": "telaviv", "city": "Tel Aviv", "country": "Israel", "countryCode": "IL", "region": "Asia", "latitude": 32.0853, "longitude": 34.7818, "popularity": 66, "tripAdvisorGeoKey": "g293984",
+      "description": "Mediterranean beaches, Bauhaus streets and old Jaffa.",
+      "translations": { "ka": { "city": "თელ-ავივი", "country": "ისრაელი", "description": "ხმელთაშუა ზღვის პლაჟები, ბაუჰაუსის ქუჩები და ძველი იაფა." } },
+      "airports": [ { "iata": "TLV", "name": "Ben Gurion Airport", "latitude": 32.0114, "longitude": 34.8867, "isDepartureOption": true,
+        "nameTranslations": { "ka": "ბენ-გურიონის აეროპორტი" } } ],
+      "transportLinks": []
+    },
+    {
+      "code": "baku", "city": "Baku", "country": "Azerbaijan", "countryCode": "AZ", "region": "Asia", "latitude": 40.4093, "longitude": 49.8671, "popularity": 71, "tripAdvisorGeoKey": "g293934",
+      "description": "The walled Old City, Flame Towers and the Caspian boulevard.",
+      "translations": { "ka": { "city": "ბაქო", "country": "აზერბაიჯანი", "description": "გალავნიანი ძველი ქალაქი, ალმოდებული კოშკები და კასპიის ბულვარი." } },
+      "airports": [ { "iata": "GYD", "name": "Heydar Aliyev International Airport", "latitude": 40.4675, "longitude": 50.0467, "officialWebsiteUrl": "https://www.airport.az", "isDepartureOption": true,
+        "nameTranslations": { "ka": "ჰეიდარ ალიევის სახელობის საერთაშორისო აეროპორტი" } } ],
+      "transportLinks": []
+    },
+    {
+      "code": "yerevan", "city": "Yerevan", "country": "Armenia", "countryCode": "AM", "region": "Asia", "latitude": 40.1792, "longitude": 44.4991, "popularity": 70, "tripAdvisorGeoKey": "g293932",
+      "description": "The Cascade, cafés and views of Mount Ararat.",
+      "translations": { "ka": { "city": "ერევანი", "country": "სომხეთი", "description": "კასკადი, კაფეები და არარატის მთის ხედები." } },
+      "airports": [ { "iata": "EVN", "name": "Zvartnots International Airport", "latitude": 40.1473, "longitude": 44.3959, "isDepartureOption": true,
+        "nameTranslations": { "ka": "ზვართნოცის საერთაშორისო აეროპორტი" } } ],
+      "transportLinks": []
+    },
+    {
+      "code": "abudhabi", "city": "Abu Dhabi", "country": "United Arab Emirates", "countryCode": "AE", "region": "Asia", "latitude": 24.4539, "longitude": 54.3773, "popularity": 68, "tripAdvisorGeoKey": "g294013",
+      "description": "The Sheikh Zayed Grand Mosque and Yas Island theme parks.",
+      "translations": { "ka": { "city": "აბუ-დაბი", "country": "არაბთა გაერთიანებული საამიროები", "description": "შეიხ ზაიდის დიდი მეჩეთი და იას კუნძულის გასართობი პარკები." } },
+      "airports": [ { "iata": "AUH", "name": "Zayed International Airport", "latitude": 24.433, "longitude": 54.6511, "isDepartureOption": true,
+        "nameTranslations": { "ka": "ზაიდის საერთაშორისო აეროპორტი" } } ],
+      "transportLinks": []
+    },
+    {
+      "code": "doha", "city": "Doha", "country": "Qatar", "countryCode": "QA", "region": "Asia", "latitude": 25.2854, "longitude": 51.531, "popularity": 62, "tripAdvisorGeoKey": "g294009",
+      "description": "Souq Waqif, the Museum of Islamic Art and the Corniche.",
+      "translations": { "ka": { "city": "დოჰა", "country": "კატარი", "description": "სუკ ვაკიფი, ისლამური ხელოვნების მუზეუმი და კორნიში." } },
+      "airports": [ { "iata": "DOH", "name": "Hamad International Airport", "latitude": 25.2731, "longitude": 51.6081, "officialWebsiteUrl": "https://dohahamadairport.com", "isDepartureOption": true,
+        "nameTranslations": { "ka": "ჰამადის საერთაშორისო აეროპორტი" } } ],
+      "transportLinks": [ { "kind": "PublicTransport", "name": "Qatar Rail – Doha Metro (official)", "url": "https://www.qr.com.qa", "isVerified": true, "verifiedOn": "2026-12-09",
+        "nameTranslations": { "ka": "Qatar Rail – დოჰის მეტრო (ოფიციალური)" } } ]
+    },
+    {
+      "code": "phuket", "city": "Phuket", "country": "Thailand", "countryCode": "TH", "region": "Asia", "latitude": 7.8804, "longitude": 98.3923, "popularity": 69, "tripAdvisorGeoKey": "g293920",
+      "description": "Andaman Sea beaches and island-hopping trips.",
+      "translations": { "ka": { "city": "პუკეტი", "country": "ტაილანდი", "description": "ანდამანის ზღვის პლაჟები და კუნძულებზე ექსკურსიები." } },
+      "airports": [ { "iata": "HKT", "name": "Phuket International Airport", "latitude": 8.1132, "longitude": 98.3169, "isDepartureOption": true,
+        "nameTranslations": { "ka": "პუკეტის საერთაშორისო აეროპორტი" } } ],
+      "transportLinks": []
+    },
+    {
+      "code": "maldives", "city": "Maldives", "country": "Maldives", "countryCode": "MV", "region": "Asia", "latitude": 4.1755, "longitude": 73.5093, "popularity": 67, "tripAdvisorGeoKey": "g293953",
+      "description": "Overwater villas, lagoons and coral reefs.",
+      "translations": { "ka": { "city": "მალდივები", "country": "მალდივები", "description": "წყალზე მდგარი ვილები, ლაგუნები და მარჯნის რიფები." } },
+      "airports": [ { "iata": "MLE", "name": "Velana International Airport", "latitude": 4.1918, "longitude": 73.5291, "isDepartureOption": true,
+        "nameTranslations": { "ka": "ველანას საერთაშორისო აეროპორტი" } } ],
+      "transportLinks": []
+    },
+    {
+      "code": "tashkent", "city": "Tashkent", "country": "Uzbekistan", "countryCode": "UZ", "region": "Asia", "latitude": 41.2995, "longitude": 69.2401, "popularity": 58, "tripAdvisorGeoKey": "g293968",
+      "description": "Ornate metro stations, bazaars and Uzbek plov.",
+      "translations": { "ka": { "city": "ტაშკენტი", "country": "უზბეკეთი", "description": "მორთული მეტროს სადგურები, ბაზრები და უზბეკური ფლავი." } },
+      "airports": [ { "iata": "TAS", "name": "Islam Karimov Tashkent International Airport", "latitude": 41.2579, "longitude": 69.2812, "isDepartureOption": true,
+        "nameTranslations": { "ka": "ტაშკენტის საერთაშორისო აეროპორტი" } } ],
+      "transportLinks": []
+    },
+    {
+      "code": "samarkand", "city": "Samarkand", "country": "Uzbekistan", "countryCode": "UZ", "region": "Asia", "latitude": 39.627, "longitude": 66.975, "popularity": 60, "tripAdvisorGeoKey": "g298068",
+      "description": "The Registan and Silk Road mosaics.",
+      "translations": { "ka": { "city": "სამარყანდი", "country": "უზბეკეთი", "description": "რეგისტანი და აბრეშუმის გზის მოზაიკები." } },
+      "airports": [ { "iata": "SKD", "name": "Samarkand International Airport", "latitude": 39.7005, "longitude": 66.9838, "isDepartureOption": true,
+        "nameTranslations": { "ka": "სამარყანდის საერთაშორისო აეროპორტი" } } ],
+      "transportLinks": []
+    },
+    {
+      "code": "almaty", "city": "Almaty", "country": "Kazakhstan", "countryCode": "KZ", "region": "Asia", "latitude": 43.222, "longitude": 76.8512, "popularity": 61, "tripAdvisorGeoKey": "g298251",
+      "description": "Mountain lakes and ski slopes right next to the city.",
+      "translations": { "ka": { "city": "ალმათი", "country": "ყაზახეთი", "description": "მთის ტბები და სათხილამურო ფერდობები ქალაქის გვერდით." } },
+      "airports": [ { "iata": "ALA", "name": "Almaty International Airport", "latitude": 43.3521, "longitude": 77.0405, "isDepartureOption": true,
+        "nameTranslations": { "ka": "ალმათის საერთაშორისო აეროპორტი" } } ],
+      "transportLinks": []
+    },
+    {
+      "code": "riga", "city": "Riga", "country": "Latvia", "countryCode": "LV", "latitude": 56.9496, "longitude": 24.1052, "popularity": 62, "tripAdvisorGeoKey": "g274967",
+      "description": "A medieval old town and Art Nouveau streets.",
+      "translations": { "ka": { "city": "რიგა", "country": "ლატვია", "description": "შუასაუკუნეების ძველი ქალაქი და მოდერნის სტილის ქუჩები." } },
+      "airports": [ { "iata": "RIX", "name": "Riga International Airport", "latitude": 56.9236, "longitude": 23.9711, "officialWebsiteUrl": "https://www.riga-airport.com", "isDepartureOption": true,
+        "nameTranslations": { "ka": "რიგის საერთაშორისო აეროპორტი" } } ],
+      "transportLinks": [ { "kind": "PublicTransport", "name": "Rīgas satiksme – Riga public transport (official)", "url": "https://www.rigassatiksme.lv", "isVerified": true, "verifiedOn": "2026-12-09",
+        "nameTranslations": { "ka": "Rīgas satiksme – რიგის საზოგადოებრივი ტრანსპორტი (ოფიციალური)" } } ]
+    },
+    {
+      "code": "tallinn", "city": "Tallinn", "country": "Estonia", "countryCode": "EE", "latitude": 59.437, "longitude": 24.7536, "popularity": 60, "tripAdvisorGeoKey": "g274958",
+      "description": "A fairy-tale walled old town on the Baltic.",
+      "translations": { "ka": { "city": "ტალინი", "country": "ესტონეთი", "description": "ზღაპრული გალავნიანი ძველი ქალაქი ბალტიის ზღვაზე." } },
+      "airports": [ { "iata": "TLL", "name": "Tallinn Airport", "latitude": 59.4133, "longitude": 24.8328, "officialWebsiteUrl": "https://www.airport.ee", "isDepartureOption": true,
+        "nameTranslations": { "ka": "ტალინის აეროპორტი" } } ],
+      "transportLinks": [ { "kind": "PublicTransport", "name": "Tallinn public transport (official)", "url": "https://transport.tallinn.ee", "isVerified": true, "verifiedOn": "2026-12-09",
+        "nameTranslations": { "ka": "ტალინის საზოგადოებრივი ტრანსპორტი (ოფიციალური)" } } ]
+    },
+    {
+      "code": "edinburgh", "city": "Edinburgh", "country": "United Kingdom", "countryCode": "GB", "latitude": 55.9533, "longitude": -3.1883, "popularity": 66, "tripAdvisorGeoKey": "g186525",
+      "description": "The castle, the Royal Mile and Scottish whisky.",
+      "translations": { "ka": { "city": "ედინბურგი", "country": "გაერთიანებული სამეფო", "description": "ციხესიმაგრე, სამეფო მილი და შოტლანდიური ვისკი." } },
+      "airports": [ { "iata": "EDI", "name": "Edinburgh Airport", "latitude": 55.95, "longitude": -3.3725, "officialWebsiteUrl": "https://www.edinburghairport.com", "isDepartureOption": true,
+        "nameTranslations": { "ka": "ედინბურგის აეროპორტი" } } ],
+      "transportLinks": [ { "kind": "PublicTransport", "name": "Lothian Buses – Edinburgh (official)", "url": "https://www.lothianbuses.com", "isVerified": true, "verifiedOn": "2026-12-09",
+        "nameTranslations": { "ka": "Lothian Buses – ედინბურგის ავტობუსები (ოფიციალური)" } } ]
+    },
+    {
+      "code": "dublin", "city": "Dublin", "country": "Ireland", "countryCode": "IE", "latitude": 53.3498, "longitude": -6.2603, "popularity": 63, "tripAdvisorGeoKey": "g186605",
+      "description": "Trinity College, Temple Bar pubs and Georgian squares.",
+      "translations": { "ka": { "city": "დუბლინი", "country": "ირლანდია", "description": "ტრინიტი კოლეჯი, ტემპლ-ბარის პაბები და ჯორჯიანული მოედნები." } },
+      "airports": [ { "iata": "DUB", "name": "Dublin Airport", "latitude": 53.4213, "longitude": -6.2701, "officialWebsiteUrl": "https://www.dublinairport.com", "isDepartureOption": true,
+        "nameTranslations": { "ka": "დუბლინის აეროპორტი" } } ],
+      "transportLinks": [ { "kind": "PublicTransport", "name": "Transport for Ireland (official)", "url": "https://www.transportforireland.ie", "isVerified": true, "verifiedOn": "2026-12-09",
+        "nameTranslations": { "ka": "ირლანდიის ტრანსპორტი (ოფიციალური)" } } ]
+    },
+    {
+      "code": "sofia", "city": "Sofia", "country": "Bulgaria", "countryCode": "BG", "latitude": 42.6977, "longitude": 23.3219, "popularity": 58, "tripAdvisorGeoKey": "g294452",
+      "description": "The Alexander Nevsky Cathedral and Vitosha mountain.",
+      "translations": { "ka": { "city": "სოფია", "country": "ბულგარეთი", "description": "ალექსანდრე ნეველის ტაძარი და ვიტოშის მთა." } },
+      "airports": [ { "iata": "SOF", "name": "Sofia Airport", "latitude": 42.6967, "longitude": 23.4114, "officialWebsiteUrl": "https://www.sofia-airport.eu", "isDepartureOption": true,
+        "nameTranslations": { "ka": "სოფიის აეროპორტი" } } ],
+      "transportLinks": [ { "kind": "PublicTransport", "name": "Sofia Urban Mobility Center (official)", "url": "https://www.sofiatraffic.bg", "isVerified": true, "verifiedOn": "2026-12-09",
+        "nameTranslations": { "ka": "სოფიის ურბანული მობილობის ცენტრი (ოფიციალური)" } } ]
+    },
+    {
+      "code": "belgrade", "city": "Belgrade", "country": "Serbia", "countryCode": "RS", "latitude": 44.7866, "longitude": 20.4489, "popularity": 62, "tripAdvisorGeoKey": "g294472",
+      "description": "The Kalemegdan fortress and lively nightlife on the rivers.",
+      "translations": { "ka": { "city": "ბელგრადი", "country": "სერბეთი", "description": "კალემეგდანის ციხე და მდინარისპირა ღამის ცხოვრება." } },
+      "airports": [ { "iata": "BEG", "name": "Belgrade Nikola Tesla Airport", "latitude": 44.8184, "longitude": 20.3091, "officialWebsiteUrl": "https://beg.aero", "isDepartureOption": true,
+        "nameTranslations": { "ka": "ბელგრადის ნიკოლა ტესლას აეროპორტი" } } ],
+      "transportLinks": []
+    },
+    {
+      "code": "paphos", "city": "Paphos", "country": "Cyprus", "countryCode": "CY", "latitude": 34.772, "longitude": 32.4297, "popularity": 61, "tripAdvisorGeoKey": "g190384",
+      "description": "Roman mosaics, a harbour castle and beaches.",
+      "translations": { "ka": { "city": "პაფოსი", "country": "კვიპროსი", "description": "რომაული მოზაიკები, ნავსადგურის ციხე და პლაჟები." } },
+      "airports": [ { "iata": "PFO", "name": "Paphos International Airport", "latitude": 34.718, "longitude": 32.4857, "officialWebsiteUrl": "https://www.hermesairports.com", "isDepartureOption": true,
+        "nameTranslations": { "ka": "პაფოსის საერთაშორისო აეროპორტი" } } ],
+      "transportLinks": []
     }
   ]
 }

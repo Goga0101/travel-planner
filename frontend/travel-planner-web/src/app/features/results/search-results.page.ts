@@ -93,6 +93,11 @@ export class SearchResultsPage {
     return s === 'Completed' || s === 'CompletedNoMatch';
   });
 
+  /** The list of every flight found sits below the plans: jump to it. */
+  protected scrollToFlights(): void {
+    document.getElementById('flights-title')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
   constructor() {
     // Poll the server for status until the search finishes. State always comes from the server, so a page reload resumes correctly.
     // Re-fetches when the language changes too, so server-generated texts follow the selected language.

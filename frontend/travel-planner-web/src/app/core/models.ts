@@ -8,6 +8,8 @@ export type TransferDirection = 'None' | 'AirportToAccommodation' | 'Accommodati
 export type VerificationStatus = 'Live' | 'Cached' | 'Estimate' | 'Demo' | 'Unavailable' | 'Verified';
 export type BudgetFitStatus = 'WithinBudget' | 'WithinBudgetIncomplete' | 'OverBudget' | 'Unknown';
 export type DepartureTimePreference = 'Any' | 'Morning' | 'Afternoon' | 'Evening' | 'Night';
+/** What matters more in a flight: the price, the time on the way, or a balance of both. */
+export type FlightPriority = 'Balanced' | 'Cheapest' | 'Fastest';
 export type TransportLinkKind = 'AirportInformation' | 'PublicTransport' | 'TaxiOperator' | 'RideHailingPlatform';
 export type TransferMode = 'PublicTransport' | 'Taxi' | 'Drive' | 'RideHailing' | 'Information';
 export type PlanSort = 'Rank' | 'TotalCost' | 'TotalCostDesc' | 'RemainingBudget' | 'DepartureDate';
@@ -163,6 +165,7 @@ export interface TripPreferencesDto {
   preferredDepartureTime: DepartureTimePreference;
   includeDailyExpenseEstimates: boolean;
   allowSelfTransfer?: boolean;
+  flightPriority?: FlightPriority;
 }
 
 export interface CreateTripSearchCommand {
@@ -309,6 +312,8 @@ export interface FoundFlightDto {
   retrievedAtUtc: string;
   selfTransfer: boolean;
   tickets: FlightTicket[];
+  /** Place in the search's stored flights list, to open this flight's own plan. */
+  index: number;
 }
 
 export interface FlightSummaryDto {

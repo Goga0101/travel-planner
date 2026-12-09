@@ -74,7 +74,9 @@ public class TripLengthTests
         Assert.Equal((5, 7), (request.DurationDays, request.LongestDays));
         Assert.All(result.Plans, p => Assert.InRange(p.Dates.DurationDays, 5, 7));
         Assert.Contains(result.Plans, p => p.Dates.DurationDays == 7);
-        Assert.NotEqual(new DateOnly(2026, 11, 30), result.Plans[0].Dates.Return); // the 11-day window is not a trip
+        // The 11-day window itself is not a trip (a 5-day trip back on the 30th is).
+        Assert.DoesNotContain(result.Plans, p => p.Dates == new TravelDates(new DateOnly(2026, 11, 20), new DateOnly(2026, 11, 30)));
+        Assert.InRange(result.Plans[0].Dates.DurationDays, 5, 7);
     }
 
     [Fact]

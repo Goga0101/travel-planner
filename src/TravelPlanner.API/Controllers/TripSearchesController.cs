@@ -48,6 +48,17 @@ public sealed class TripSearchesController(ISender sender) : ControllerBase
         sender.Send(new GetFoundFlightsQuery(id), cancellationToken);
 
     /// <summary>Cancels a queued or running search.</summary>
+    /// <summary>
+    /// A plan for one flight of the search's flights list (index from GET flights): its stay, transfers and costs, so any
+    /// flight can be opened in detail. Returns the plan's id; the same flight returns the same plan.
+    /// </summary>
+    [HttpPost("{id:guid}/flights/{index:int}/plan")]
+    [EnableRateLimiting(ApiConstants.RefreshPolicy)]
+    [ProducesResponseType<PlanFoundFlightResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public async Task<PlanFoundFlightResponse> PlanFoundFlight(Guid id, int index, CancellationToken cancellationToken) =>
+        new(await sender.Send(new PlanFoundFlightCommand(id, index), cancellationToken));
+
     [HttpPost("{id:guid}/cancel")]
     [ProducesResponseType<TripSearchDto>(StatusCodes.Status202Accepted)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
@@ -55,3 +66,5 @@ public sealed class TripSearchesController(ISender sender) : ControllerBase
     public async Task<IActionResult> Cancel(Guid id, CancellationToken cancellationToken) =>
         Accepted(await sender.Send(new CancelTripSearchCommand(id), cancellationToken));
 }
+
+public sealed record PlanFoundFlightResponse(Guid PlanId);

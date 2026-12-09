@@ -13,6 +13,7 @@ import {
   Continent,
   CreateTripSearchCommand,
   DepartureTimePreference,
+  FlightPriority,
   DestinationMode,
   DestinationSummaryDto,
   PlaceDto,
@@ -97,6 +98,7 @@ export class TripSearchPage {
   protected readonly submitted = signal(false);
   protected readonly destinationFilter = signal('');
   protected readonly departureTimes: DepartureTimePreference[] = ['Any', 'Morning', 'Afternoon', 'Evening', 'Night'];
+  protected readonly priorities: FlightPriority[] = ['Cheapest', 'Balanced', 'Fastest'];
   protected readonly showAll = signal(false);
   protected readonly announcement = signal('');
 
@@ -142,6 +144,7 @@ export class TripSearchPage {
         preferredDepartureTime: ['Any' as DepartureTimePreference],
         includeDailyExpenseEstimates: [false],
         allowSelfTransfer: [true],
+        flightPriority: ['Balanced' as FlightPriority],
       }),
     },
     { validators: [tripDatesValidator(this.todayIso, this.maxWindow), manualDestinationsValidator(this.maxDestinations)] },
@@ -405,6 +408,14 @@ export class TripSearchPage {
     });
   }
 
+  protected priorityKey(p: FlightPriority): TranslationKey {
+    return `priority.${p}` as TranslationKey;
+  }
+
+  protected priorityHintKey(p: FlightPriority): TranslationKey {
+    return `priority.${p}.hint` as TranslationKey;
+  }
+
   protected departureTimeKey(t: DepartureTimePreference): TranslationKey {
     return `departureTime.${t}`;
   }
@@ -440,6 +451,7 @@ export class TripSearchPage {
         preferredDepartureTime: v.preferences.preferredDepartureTime,
         includeDailyExpenseEstimates: v.preferences.includeDailyExpenseEstimates,
         allowSelfTransfer: v.preferences.allowSelfTransfer,
+        flightPriority: v.preferences.flightPriority,
       },
     };
 

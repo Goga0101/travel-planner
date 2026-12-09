@@ -37,7 +37,7 @@ public static class DtoMapper
                 s.BudgetAmount, s.BudgetCurrency, s.DestinationMode, selected.Select(d => d.ToRef()).ToList(),
                 new TripPreferencesDto(s.Preferences.IncludeCheckedBaggage, s.Preferences.MinAccommodationStars, s.Preferences.MaxFlightDurationHours,
                     s.Preferences.MaxStops, s.Preferences.PreferredDepartureTime, s.Preferences.IncludeDailyExpenseEstimates,
-                    s.Preferences.AllowSelfTransfer),
+                    s.Preferences.AllowSelfTransfer, s.Preferences.FlightPriority),
                 s.Continents),
             planCount, s.CreatedAtUtc, s.StartedAtUtc, s.CompletedAtUtc);
 
@@ -105,11 +105,11 @@ public static class DtoMapper
             it.Stops, it.CarriersOr(validatingCarrier), airports.CityOf(it.DepartureAirport), airports.CityOf(it.ArrivalAirport),
             it.ViaAirports.Select(airports.Stop).ToList(), it.AirportChange);
 
-    public static FoundFlightDto ToDto(this FoundFlight f, Destination destination, AirportLookup airports, int travelers = 1) =>
+    public static FoundFlightDto ToDto(this FoundFlight f, Destination destination, AirportLookup airports, int travelers = 1, int index = 0) =>
         new(destination.ToRef(), f.DepartureDate, f.ReturnDate, f.Price, f.Currency, f.OriginalPrice, f.OriginalCurrency, f.WithinBudget,
             ProviderLabel(f.Provider), f.Verification, Leg(f.Outbound, f.Carrier, airports), Leg(f.Inbound, f.Carrier, airports),
             AviasalesLinks.WithPassengers(f.BookingUrl, travelers), f.RetrievedAtUtc, FlightOffer.IsRiskyConnection(f.Tickets, f.Outbound, f.Inbound),
-            (f.Tickets ?? []).Select(t => t with { BookingUrl = AviasalesLinks.WithPassengers(t.BookingUrl, travelers) }).ToList());
+            (f.Tickets ?? []).Select(t => t with { BookingUrl = AviasalesLinks.WithPassengers(t.BookingUrl, travelers) }).ToList(), index);
 
     private static AccommodationSummaryDto AccommodationSummary(TripPlanItem item, string planCurrency, StoredPlanTexts texts)
     {

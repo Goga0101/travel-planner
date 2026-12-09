@@ -120,6 +120,11 @@ export class ApiService {
     return this.http.get<FoundFlightDto[]>(`${BASE}/trip-searches/${encodeURIComponent(searchId)}/flights`);
   }
 
+  /** A plan (stay, transfers, costs) for one flight of the search's list; the same flight gives the same plan. */
+  planFoundFlight(searchId: string, index: number): Observable<{ planId: string }> {
+    return this.http.post<{ planId: string }>(`${BASE}/trip-searches/${encodeURIComponent(searchId)}/flights/${index}/plan`, {});
+  }
+
   getTripPlan(id: string): Observable<TripPlanDetailDto> {
     return this.http.get<TripPlanDetailDto>(`${BASE}/trip-plans/${encodeURIComponent(id)}`);
   }

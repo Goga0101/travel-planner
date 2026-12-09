@@ -8,7 +8,7 @@ public sealed class PlanningOptions
     /// <summary>Maximum departure dates evaluated (evenly sampled across the window when exceeded).</summary>
     public int MaxDateCombinations { get; set; } = 7;
     /// <summary>Maximum destinations considered in automatic mode.</summary>
-    public int MaxAutoDestinations { get; set; } = 12;
+    public int MaxAutoDestinations { get; set; } = 20;
     /// <summary>Hard cap on flight provider calls per search (all providers, destinations and dates).</summary>
     public int MaxFlightSearches { get; set; } = 40;
     /// <summary>Best date combinations per destination that proceed to accommodation search.</summary>

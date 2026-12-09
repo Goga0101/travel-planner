@@ -207,6 +207,13 @@ public interface IFlightCalendarSource
     /// <summary>A live search for the dates on the fare site (one way when returnDay is null), for flights the cached fares miss.</summary>
     string? SearchLink(string origin, string destination, DateOnly day, DateOnly? returnDay, int adults);
 
+    /// <summary>
+    /// The cheapest known one-way fare per person from the origin to every place it has fares to in the month (yyyy-MM),
+    /// keyed by airport and city code. Empty when unknown.
+    /// </summary>
+    Task<IReadOnlyDictionary<string, decimal>> CheapestDestinationsAsync(string origin, string month, string currency, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyDictionary<string, decimal>>(new Dictionary<string, decimal>());
+
     /// <summary>Every distinct one-way fare leaving on the day, cheapest first.</summary>
     Task<IReadOnlyList<CalendarFare>> FaresOnAsync(string origin, string destination, DateOnly day, string currency, CancellationToken cancellationToken);
 }

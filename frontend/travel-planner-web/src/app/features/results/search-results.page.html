@@ -72,7 +72,10 @@
         <h2 class="text-danger">{{ 'results.noMatchTitle' | t }}</h2>
         <p class="muted">{{ 'results.noMatchText' | t }}</p>
       } @else {
-        <h2>{{ 'results.bestTitle' | t }}</h2>
+        <div class="results-head">
+          <h2>{{ 'results.bestTitle' | t }}</h2>
+          <button type="button" class="btn btn-ghost btn-sm" (click)="scrollToFlights()">{{ 'results.allFlights' | t }} ↓</button>
+        </div>
       }
 
       <div class="toolbar card">

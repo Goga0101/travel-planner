@@ -100,6 +100,7 @@ internal sealed class TripSearchConfiguration : IEntityTypeConfiguration<TripSea
         {
             p.ToJson("preferences");
             p.Property(x => x.PreferredDepartureTime).HasConversion<string>();
+            p.Property(x => x.FlightPriority).HasConversion<string>();
         });
 
         b.HasMany(x => x.SelectedDestinations).WithOne().HasForeignKey(x => x.TripSearchId).OnDelete(DeleteBehavior.Cascade);

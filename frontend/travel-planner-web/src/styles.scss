@@ -1954,3 +1954,19 @@ app-hotel-scene, app-route-hint { display: block; }
 .room-choice { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.75rem; margin: 0.75rem 0; }
 .room-choice label { display: inline-flex; align-items: center; gap: 0.35rem; font-weight: 600; }
 .room-choice select { width: auto; min-height: 2.2rem; padding: 0.3rem 0.6rem; font-size: 0.9rem; }
+
+/* Flight priority on the search form: cheapest / balanced / fastest. */
+.priority-choice { margin: 1rem 0 0.75rem; }
+.priority-choice .label { display: inline-flex; align-items: center; gap: 0.35rem; font-weight: 600; margin-bottom: 0.4rem; }
+.priority-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: 0.5rem; }
+.seg-option { display: flex; flex-direction: column; gap: 0.15rem; padding: 0.6rem 0.8rem; border: 1px solid var(--border); border-radius: 12px; background: var(--surface, #fff); cursor: pointer; }
+.seg-option:hover { border-color: var(--border-strong); }
+.seg-option.active { border-color: var(--primary-deep); box-shadow: 0 0 0 1px var(--primary-deep) inset; background: var(--bg-warm); }
+.seg-option:focus-within { outline: 2px solid var(--primary); outline-offset: 2px; }
+
+/* Flights list: a badge for long waits between flights, and the details button. */
+.badge-wait { display: inline-block; margin-left: 0.35rem; padding: 0 0.45rem; border-radius: 999px; font-size: 0.75rem; background: #fff4e5; color: #8a4b00; border: 1px solid #f3c98b; }
+.flight-actions { display: flex; flex-direction: column; align-items: flex-start; gap: 0.4rem; }
+
+.results-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; }
+#flights-title { scroll-margin-top: 7rem; }
