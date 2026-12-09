@@ -28,6 +28,7 @@ import {
   RouteDirectionDto,
   HotelSearchResultDto,
   StayRouteDto,
+  LiveStayRouteDto,
   TripPace,
   TripPlanDetailDto,
   TripPlanSummaryDto,
@@ -188,6 +189,13 @@ export class ApiService {
   }
 
   /** Airport ↔ stay journeys (the chosen hotel, or the city centre when none) and the city's ticket guide. */
+  /** Right now at the arrival airport: next departures towards the stay (live where published), journeys leaving now, the landing. */
+  getLiveStayRoute(planId: string, stay: { name: string; latitude: number; longitude: number } | null): Observable<LiveStayRouteDto> {
+    let params = new HttpParams();
+    if (stay) params = params.set('lat', stay.latitude).set('lon', stay.longitude).set('name', stay.name);
+    return this.http.get<LiveStayRouteDto>(`${BASE}/trip-plans/${encodeURIComponent(planId)}/route/live`, { params });
+  }
+
   getStayRoute(planId: string, stay: { name: string; latitude: number; longitude: number } | null): Observable<StayRouteDto> {
     let params = new HttpParams();
     if (stay) params = params.set('lat', stay.latitude).set('lon', stay.longitude).set('name', stay.name);

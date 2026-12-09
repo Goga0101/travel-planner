@@ -105,6 +105,18 @@ public sealed class TripPlansController(ISender sender) : ControllerBase
         sender.Send(new GetStayRouteQuery(id, lat, lon, name), cancellationToken);
 
     /// <summary>
+    /// Right now at the arrival airport: the next departures towards the stay (live times where published), the journeys
+    /// leaving now, and the flight's landing time with a live flight-tracker link. Meant to be refreshed every 30 seconds or so.
+    /// </summary>
+    [HttpGet("{id:guid}/route/live")]
+    [ProducesResponseType<LiveStayRouteDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public Task<LiveStayRouteDto> GetLiveRoute(Guid id, [FromQuery] double? lat, [FromQuery] double? lon, [FromQuery] string? name,
+        CancellationToken cancellationToken) =>
+        sender.Send(new GetLiveStayRouteQuery(id, lat, lon, name), cancellationToken);
+
+    /// <summary>
     /// Recent guest reviews (Tripadvisor) of the hotel picked for this plan, found by its name and position: the last
     /// two weeks, or the latest few when there are none (Recent = false). 204 when no review source is configured.
     /// Each call is a paid Tripadvisor request, so it shares the price-refresh rate limit.

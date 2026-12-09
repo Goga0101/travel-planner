@@ -28,11 +28,12 @@ public sealed record LegTicketDto(string? Name, decimal? Price, string? Currency
 
 public sealed record TransitLegDto(
     string Mode, string? Line, string? Headsign, string From, string To, string DepartureTime, string ArrivalTime, int DurationMinutes,
-    string? Agency, int? Stops, string? Color, LegTicketDto? Ticket = null, LegPath? Path = null, bool WaitsForMorning = false);
+    string? Agency, int? Stops, string? Color, LegTicketDto? Ticket = null, LegPath? Path = null, bool WaitsForMorning = false,
+    bool RealTime = false, int? DelayMinutes = null, string? Track = null);
 
 /// <summary>Estimated: built from the lines OpenStreetMap lists at nearby stops (no published timetable); times are rough.</summary>
 public sealed record TransitItineraryDto(int DurationMinutes, int Transfers, string DepartureTime, string ArrivalTime, IReadOnlyList<TransitLegDto> Legs,
-    bool Estimated = false);
+    bool Estimated = false, DateTimeOffset? DepartureAt = null);
 
 public sealed record RouteDirectionDto(
     string FromName, string ToName, DateOnly TimetableDate, bool OnTravelDate, string WishedTime,
@@ -115,7 +116,7 @@ public sealed class GetStayRouteHandler(
 
         var flight = PlanAirports.FlightOf(plan);
 
-        var zone = TimeZoneFor(airport?.IataCode ?? destination.Code);
+        var zone = TimeZoneFor(world, airport?.IataCode ?? destination.Code);
         RouteDirectionDto? toStay = null, toAirport = null;
         if (airport is not null && returnAirport is not null)
         {
@@ -125,7 +126,7 @@ public sealed class GetStayRouteHandler(
             // Back to the airport the return flight leaves from, which may not be the one the trip arrived at.
             toStay = await DirectionAsync(airport.NameIn(language), airport.Latitude, airport.Longitude, stayName, stayLat, stayLon, arrive, zone, cancellationToken);
             toAirport = await DirectionAsync(stayName, stayLat, stayLon, returnAirport.NameIn(language), returnAirport.Latitude, returnAirport.Longitude, leave,
-                TimeZoneFor(returnAirport.IataCode) ?? zone, cancellationToken);
+                TimeZoneFor(world, returnAirport.IataCode) ?? zone, cancellationToken);
         }
 
         var guide = guides.Get(destination.Code);
@@ -144,7 +145,7 @@ public sealed class GetStayRouteHandler(
                    ?? throw new NotFoundException("resource.tripPlan", request.PlanId);
         var destination = plan.Destination!;
         var airport = (await PlanAirports.ResolveAsync(db, plan, cancellationToken)).Arrival;
-        var zone = TimeZoneFor(airport?.IataCode ?? destination.Code);
+        var zone = TimeZoneFor(world, airport?.IataCode ?? destination.Code);
         var direction = await DirectionAsync(Label(request.FromName), request.FromLatitude!.Value, request.FromLongitude!.Value,
             Label(request.ToName), request.ToLatitude!.Value, request.ToLongitude!.Value, request.Date!.Value.ToDateTime(request.Time!.Value), zone,
             cancellationToken);
@@ -234,14 +235,14 @@ public sealed class GetStayRouteHandler(
             linkPolicy.Sanitize(NearbyLinks.Uber(fromLat, fromLon, fromName, toLat, toLon, toName)));
     }
 
-    private static TransitItineraryDto ToDto(TransitItinerary i) =>
+    internal static TransitItineraryDto ToDto(TransitItinerary i) =>
         new(i.DurationMinutes, i.Transfers, Hm(i.DepartureLocal), Hm(i.ArrivalLocal),
             i.Legs.Select(l => new TransitLegDto(l.Mode, l.Line, l.Headsign, l.From, l.To, Hm(l.DepartureLocal), Hm(l.ArrivalLocal),
-                l.DurationMinutes, l.Agency, l.Stops, l.Color, Path: l.Path)).ToList());
+                l.DurationMinutes, l.Agency, l.Stops, l.Color, Path: l.Path, RealTime: l.RealTime, DelayMinutes: l.DelayMinutes, Track: l.Track)).ToList());
 
-    private static string Hm(DateTime t) => t.ToString("HH:mm", CultureInfo.InvariantCulture);
+    internal static string Hm(DateTime t) => t.ToString("HH:mm", CultureInfo.InvariantCulture);
 
-    private TimeZoneInfo? TimeZoneFor(string code)
+    internal static TimeZoneInfo? TimeZoneFor(IWorldPlaces world, string code)
     {
         var id = world.FindCity(code)?.TimeZone;
         if (id is null) return null;

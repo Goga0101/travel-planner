@@ -165,6 +165,82 @@ public sealed class TransitousLive(HttpClient httpClient, IHttpClientFactory cli
         return new GeocodedPlace(name, area.Length > 0 ? area : null, Str(p, "countrycode")?.ToUpperInvariant(), xy[1].GetDouble(), xy[0].GetDouble(), kind, null);
     }
 
+    public async Task<IReadOnlyList<LiveDeparture>> DeparturesAsync(string stopId, DateTimeOffset from, int count, int radiusMeters,
+        CancellationToken cancellationToken)
+    {
+        if (!IsConfigured || string.IsNullOrWhiteSpace(stopId)) return [];
+        var n = Math.Clamp(count, 1, 60);
+        var radius = Math.Clamp(radiusMeters, 0, 1500);
+        // Live times change by the minute; a short cache keeps many open pages from asking for the same board.
+        var key = $"departures|{stopId}|{from.UtcDateTime:yyyy-MM-ddTHH:mm}|{n}|{radius}";
+        try
+        {
+            return await cache.GetOrCreateAsync(key, async entry =>
+            {
+                entry.AbsoluteExpirationRelativeToNow = TimeSpan.FromSeconds(30);
+                var body = await httpClient.GetFromJsonAsync<JsonElement>(
+                    $"api/v1/stoptimes?stopId={Uri.EscapeDataString(stopId)}&n={n}&time={from.UtcDateTime:yyyy-MM-ddTHH:mm:ssZ}" +
+                    (radius > 0 ? $"&radius={radius}" : ""), cancellationToken);
+                return (IReadOnlyList<LiveDeparture>)MapDepartures(body);
+            }) ?? [];
+        }
+        catch (Exception ex) when (Transient(ex) && !cancellationToken.IsCancellationRequested)
+        {
+            logger.LogWarning("Transitous departures failed ({Error})", ex.GetType().Name);
+            return [];
+        }
+    }
+
+    public async Task<string?> NearestStopAsync(double latitude, double longitude, CancellationToken cancellationToken)
+    {
+        if (!IsConfigured) return null;
+        var c = CultureInfo.InvariantCulture;
+        string P(double v) => v.ToString("0.####", c);
+        const double box = 0.014;
+        try
+        {
+            return await cache.GetOrCreateAsync($"nearest-stop|{latitude:F3},{longitude:F3}", async entry =>
+            {
+                entry.AbsoluteExpirationRelativeToNow = TimeSpan.FromHours(12);
+                var body = await httpClient.GetFromJsonAsync<JsonElement>(
+                    $"api/v1/map/stops?min={P(latitude - box)},{P(longitude - box)}&max={P(latitude + box)},{P(longitude + box)}", cancellationToken);
+                if (body.ValueKind != JsonValueKind.Array) return null;
+                return body.EnumerateArray()
+                    .Where(s => Str(s, "stopId") is not null && s.TryGetProperty("lat", out _) && s.TryGetProperty("lon", out _))
+                    .OrderBy(s => Math.Pow(s.GetProperty("lat").GetDouble() - latitude, 2) +
+                                  Math.Pow((s.GetProperty("lon").GetDouble() - longitude) * Math.Cos(latitude * Math.PI / 180), 2))
+                    .Select(s => Str(s, "stopId"))
+                    .FirstOrDefault();
+            });
+        }
+        catch (Exception ex) when (Transient(ex) && !cancellationToken.IsCancellationRequested)
+        {
+            logger.LogWarning("Transitous stop lookup failed ({Error})", ex.GetType().Name);
+            return null;
+        }
+    }
+
+    /// <summary>Departures of a MOTIS stoptimes answer; trips ending at the stop (no departure) are left out.</summary>
+    public static List<LiveDeparture> MapDepartures(JsonElement body)
+    {
+        var result = new List<LiveDeparture>();
+        if (body.ValueKind != JsonValueKind.Object || !body.TryGetProperty("stopTimes", out var times) || times.ValueKind != JsonValueKind.Array) return result;
+        foreach (var t in times.EnumerateArray())
+        {
+            if (!t.TryGetProperty("place", out var place)) continue;
+            if (!DateTimeOffset.TryParse(Str(place, "departure"), CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var departure)) continue;
+            var scheduled = DateTimeOffset.TryParse(Str(place, "scheduledDeparture"), CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var s)
+                ? s : departure;
+            var cancelled = Flag(t, "cancelled") || Flag(t, "tripCancelled") || Flag(place, "cancelled");
+            result.Add(new LiveDeparture(Str(t, "mode") ?? "BUS", TransitousRouter.LineName(t),
+                Str(t, "headsign"), Str(t, "routeColor"), Str(t, "agencyName"), (Str(place, "name") ?? "").Replace("\"\"", "\""), Str(place, "track"),
+                departure, scheduled, Flag(t, "realTime"), cancelled, TransitousRouter.RouteKey(t)));
+        }
+        return result;
+
+        static bool Flag(JsonElement e, string name) => e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.True;
+    }
+
     public static GeocodedPlace? MotisPlace(JsonElement e)
     {
         var name = Str(e, "name");

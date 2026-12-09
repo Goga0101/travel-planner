@@ -795,6 +795,11 @@ export interface TransitLegDto {
   path?: LegPath;
   /** A minibus or bus without a timetable that would only leave in the morning (none at night). */
   waitsForMorning?: boolean;
+  /** Live time from the operator; delayMinutes is the difference from the timetable. */
+  realTime?: boolean;
+  delayMinutes?: number;
+  /** Platform or bay where the ride starts. */
+  track?: string;
 }
 
 export interface LegPath {
@@ -826,6 +831,8 @@ export interface TransitItineraryDto {
   legs: TransitLegDto[];
   /** Built from the lines listed at nearby stops (no published timetable): times are rough. */
   estimated?: boolean;
+  /** When the journey starts (ISO with offset), for "leaves in N minutes". */
+  departureAt?: string;
 }
 
 export interface RouteDirectionDto {
@@ -879,6 +886,44 @@ export interface TransitGuideDto {
   cityBuyOnline?: boolean;
   cityBuyUrl?: string;
   cityBuyNote?: string;
+}
+
+/** One departure from the airport station; departureAt is the expected time (live when realTime). */
+export interface LiveDepartureDto {
+  mode: string;
+  line?: string;
+  headsign?: string;
+  color?: string;
+  agency?: string;
+  stop: string;
+  track?: string;
+  departureTime: string;
+  scheduledTime: string;
+  departureAt: string;
+  delayMinutes?: number;
+  realTime: boolean;
+  cancelled: boolean;
+  /** A journey to the stay takes this line in this direction. */
+  towardStay: boolean;
+}
+
+/** Right now at the arrival airport: departures towards the stay, journeys leaving now and the flight's landing. */
+export interface LiveStayRouteDto {
+  airportCode?: string;
+  airportName?: string;
+  stayName: string;
+  now: string;
+  localTime: string;
+  flightNumber?: string;
+  flightArrivalAt?: string;
+  /** Landing in airport time, yyyy-MM-ddTHH:mm. */
+  flightArrivalTime?: string;
+  flightTrackerUrl?: string;
+  journeys: TransitItineraryDto[];
+  departures: LiveDepartureDto[];
+  anyRealTime: boolean;
+  googleTransitUrl?: string;
+  source?: string;
 }
 
 export interface StayRouteDto {

@@ -5,7 +5,7 @@ namespace TravelPlanner.Application.Providers;
 /// intercity trains and long journeys (the free-form planner), which airport and in-city routes drop.
 /// </summary>
 public sealed record TransitRouteQuery(double FromLatitude, double FromLongitude, double ToLatitude, double ToLongitude, DateTime LocalDeparture,
-    TimeSpan UtcOffset, bool AnyDistance = false);
+    TimeSpan UtcOffset, bool AnyDistance = false, bool Live = false);
 
 /// <summary>
 /// One step of a journey. Mode is WALK, BUS, COACH, SUBWAY, METRO, TRAM, RAIL, SUBURBAN, REGIONAL_RAIL, FERRY …;
@@ -23,7 +23,12 @@ public sealed record TransitLeg(
     string? Agency,
     int? Stops,
     string? Color,
-    LegPath? Path = null);
+    LegPath? Path = null,
+    bool RealTime = false,
+    int? DelayMinutes = null,
+    string? Track = null,
+    string? StopId = null,
+    string? RouteKey = null);
 
 /// <summary>
 /// Where a leg starts and ends (the stop to walk to, the stop to get off) and the way it follows: an encoded polyline

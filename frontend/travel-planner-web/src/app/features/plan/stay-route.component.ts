@@ -10,6 +10,7 @@ import { ErrorBannerComponent } from '../../shared/error-banner.component';
 import { ExternalLinkComponent } from '../../shared/external-link.component';
 import { IconComponent, IconName } from '../../shared/icon.component';
 import { ItineraryComponent, modeIcon } from './itinerary.component';
+import { LiveArrivalComponent } from './live-arrival.component';
 import { LocalDatePipe, MoneyPipe } from '../../shared/pipes';
 
 /**
@@ -19,7 +20,7 @@ import { LocalDatePipe, MoneyPipe } from '../../shared/pipes';
 @Component({
   selector: 'app-stay-route',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslatePipe, IconComponent, ExternalLinkComponent, MoneyPipe, LocalDatePipe, ErrorBannerComponent, ItineraryComponent],
+  imports: [TranslatePipe, IconComponent, ExternalLinkComponent, MoneyPipe, LocalDatePipe, ErrorBannerComponent, ItineraryComponent, LiveArrivalComponent],
   template: `
     <section class="card stay-route" id="route" aria-labelledby="route-title">
       <div class="section-head">
@@ -29,6 +30,8 @@ import { LocalDatePipe, MoneyPipe } from '../../shared/pipes';
         }
       </div>
       @if (!stay()) { <p class="muted small route-hint"><app-icon name="info" [size]="14" /> {{ 'route.pickHotel' | t }}</p> }
+
+      <app-live-arrival [planId]="planId()" [stay]="stay() ?? null" />
 
       <app-error-banner [error]="error()" />
       @if (loading() && !data()) { <p class="muted"><span class="spinner" aria-hidden="true"></span> {{ 'route.loading' | t }}</p> }

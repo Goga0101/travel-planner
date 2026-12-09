@@ -37,14 +37,15 @@ public sealed class TransitousRouter(HttpClient httpClient, IMemoryCache cache, 
     public async Task<IReadOnlyList<TransitItinerary>> PlanAsync(TransitRouteQuery query, CancellationToken cancellationToken)
     {
         if (!IsConfigured) return [];
-        var departure = TimetableDate(query.LocalDeparture, timeProvider.GetUtcNow(), query.UtcOffset);
+        // Live: leave now, with operators' live times; the answer changes by the minute.
+        var departure = query.Live ? query.LocalDeparture : TimetableDate(query.LocalDeparture, timeProvider.GetUtcNow(), query.UtcOffset);
         var c = CultureInfo.InvariantCulture;
-        var key = $"transit|{query.FromLatitude:F4},{query.FromLongitude:F4}|{query.ToLatitude:F4},{query.ToLongitude:F4}|{departure:yyyy-MM-ddTHH:mm}|{query.AnyDistance}";
+        var key = $"transit|{query.FromLatitude:F4},{query.FromLongitude:F4}|{query.ToLatitude:F4},{query.ToLongitude:F4}|{departure:yyyy-MM-ddTHH:mm}|{query.AnyDistance}|{query.Live}";
         try
         {
             return await cache.GetOrCreateAsync(key, async entry =>
             {
-                entry.AbsoluteExpirationRelativeToNow = TimeSpan.FromHours(Math.Max(1, options.Value.CacheHours));
+                entry.AbsoluteExpirationRelativeToNow = query.Live ? TimeSpan.FromSeconds(30) : TimeSpan.FromHours(Math.Max(1, options.Value.CacheHours));
                 var utc = new DateTimeOffset(departure, query.UtcOffset).UtcDateTime;
                 var url = $"api/v1/plan?fromPlace={query.FromLatitude.ToString("0.#####", c)},{query.FromLongitude.ToString("0.#####", c)}" +
                           $"&toPlace={query.ToLatitude.ToString("0.#####", c)},{query.ToLongitude.ToString("0.#####", c)}" +
@@ -88,9 +89,14 @@ public sealed class TransitousRouter(HttpClient httpClient, IMemoryCache cache, 
                 if (!TryTime(l, "startTime", offset, out var start) || !TryTime(l, "endTime", offset, out var end)) continue;
                 var minutes = (int)Math.Round((end - start).TotalMinutes);
                 var stops = l.TryGetProperty("intermediateStops", out var s) && s.ValueKind == JsonValueKind.Array ? s.GetArrayLength() + 1 : (int?)null;
-                var leg = new TransitLeg(mode, Str(l, "routeShortName") ?? Str(l, "routeLongName"), Str(l, "headsign"),
+                var realTime = mode != "WALK" && l.TryGetProperty("realTime", out var rt) && rt.ValueKind == JsonValueKind.True;
+                int? delay = realTime && TryTime(l, "scheduledStartTime", offset, out var planned) ? (int)Math.Round((start - planned).TotalMinutes) : null;
+                var from = l.TryGetProperty("from", out var fp) ? fp : default;
+                var leg = new TransitLeg(mode, LineName(l), Str(l, "headsign"),
                     PlaceName(l, "from"), PlaceName(l, "to"), start, end, Math.Max(minutes, 0), Str(l, "agencyName"),
-                    mode == "WALK" ? null : stops, Str(l, "routeColor"), PathOf(l));
+                    mode == "WALK" ? null : stops, Str(l, "routeColor"), PathOf(l),
+                    realTime, delay, mode == "WALK" ? null : Str(from, "track"), mode == "WALK" ? null : Str(from, "parentId") ?? Str(from, "stopId"),
+                    mode == "WALK" ? null : RouteKey(l));
                 // Consecutive walks (e.g. inside a station) become one; the map joins them with a straight line.
                 if (mode == "WALK" && legs.Count > 0 && legs[^1].Mode == "WALK")
                     legs[^1] = legs[^1] with
@@ -116,6 +122,21 @@ public sealed class TransitousRouter(HttpClient httpClient, IMemoryCache cache, 
             .Take(MaxItineraries)
             .ToList();
     }
+
+    /// <summary>
+    /// The public name of a line: its short name, unless that is only the train's number (British rail: "XR206400" for the
+    /// Elizabeth line), then the long name.
+    /// </summary>
+    public static string? LineName(JsonElement e)
+    {
+        var shortName = Str(e, "routeShortName");
+        var longName = Str(e, "routeLongName");
+        if (shortName is not null && longName is not null && shortName == Str(e, "tripShortName")) return longName;
+        return shortName ?? Str(e, "displayName") ?? longName;
+    }
+
+    /// <summary>The line and its direction, shared by journey legs and stop departures.</summary>
+    public static string? RouteKey(JsonElement e) => Str(e, "routeId") is { } route ? $"{route}|{Str(e, "directionId")}" : null;
 
     private static LegPath? PathOf(JsonElement leg)
     {

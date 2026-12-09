@@ -97,7 +97,8 @@ export function modeIcon(mode: string): IconName {
       <ol class="route-steps">
         @for (l of it.legs; track $index) {
           <li class="route-step" [attr.data-mode]="l.mode">
-            <span class="step-time">{{ l.departureTime }}@if (l.waitsForMorning) { <span class="step-next">{{ 'route.nextMorning' | t }}</span> }</span>
+            <span class="step-time">{{ l.departureTime }}@if (l.waitsForMorning) { <span class="step-next">{{ 'route.nextMorning' | t }}</span> }
+              @if (l.realTime) { <span class="dep-src is-live">{{ 'live.live' | t }}@if (l.delayMinutes) { {{ l.delayMinutes > 0 ? '+' : '' }}{{ l.delayMinutes }} }</span> }</span>
             @if (ticketLink(l); as href) {
               <a class="step-icon is-link" [attr.data-mode]="l.mode" [href]="href" target="_blank" rel="noopener noreferrer nofollow"
                  [title]="'route.buyTicketFor' | t: { line: (l.line ?? modeLabel(l.mode)) }"
@@ -113,7 +114,7 @@ export function modeIcon(mode: string): IconName {
               } @else {
                 <strong>{{ modeLabel(l.mode) }} {{ l.line }}</strong>
                 @if (l.headsign) { <span class="muted"> {{ 'route.towards' | t: { headsign: l.headsign } }}</span> }
-                <br /><span class="small">{{ l.from }} → {{ l.to }} · {{ l.durationMinutes | minutes }}@if (l.stops) { · {{ 'route.stops' | t: { count: l.stops } }} }</span>
+                <br /><span class="small">{{ l.from }}@if (l.track) { ({{ 'live.track' | t: { track: l.track } }}) } → {{ l.to }} · {{ l.durationMinutes | minutes }}@if (l.stops) { · {{ 'route.stops' | t: { count: l.stops } }} }</span>
                 @if (stopLink(l, it.legs[$index - 1]); as href) {
                   <br /><a class="stop-link" [href]="href" target="_blank" rel="noopener noreferrer">
                     @if (l.mode === 'TAXI') {

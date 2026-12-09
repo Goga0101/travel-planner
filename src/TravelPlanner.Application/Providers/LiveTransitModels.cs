@@ -23,7 +23,25 @@ public interface ILiveTransit
     /// <summary>The address at a point with its country and time zone; null when unknown.</summary>
     Task<GeocodedPlace?> ReverseAsync(double latitude, double longitude, CancellationToken cancellationToken);
     Task<IReadOnlyList<VehicleSegment>> VehiclesAsync(GeoBox box, DateTimeOffset from, DateTimeOffset to, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The next departures from a stop and every stop within <paramref name="radiusMeters"/> of it (an airport's rail station,
+    /// bus terminal and coach stops together), with live times where the operator publishes them.
+    /// </summary>
+    Task<IReadOnlyList<LiveDeparture>> DeparturesAsync(string stopId, DateTimeOffset from, int count, int radiusMeters, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<LiveDeparture>>([]);
+
+    /// <summary>The id of the public-transport stop nearest to a point (within about a kilometre and a half); null when none.</summary>
+    Task<string?> NearestStopAsync(double latitude, double longitude, CancellationToken cancellationToken) => Task.FromResult<string?>(null);
 }
+
+/// <summary>
+/// One departure from a stop. Departure is the expected time (live when RealTime, else the timetable), Scheduled the timetable time.
+/// RouteKey names the line and its direction (the same key as a journey leg's), to tell which departures lead the visitor's way.
+/// </summary>
+public sealed record LiveDeparture(
+    string Mode, string? Line, string? Headsign, string? Color, string? Agency, string Stop, string? Track,
+    DateTimeOffset Departure, DateTimeOffset Scheduled, bool RealTime, bool Cancelled, string? RouteKey = null);
 
 /// <summary>A taxi stand or taxi company near a point, with its phone when OpenStreetMap has one.</summary>
 public sealed record LocalTaxi(string? Name, string? Operator, string? Phone, string? Website, double Latitude, double Longitude, bool IsCompany);
